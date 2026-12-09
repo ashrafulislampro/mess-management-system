@@ -1,0 +1,45 @@
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+export const ACTIVE_MESS_COOKIE = "activeMessId";
+
+export async function requireSession() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+  return session;
+}
+
+export const getMyMemberships = cache(async (userId: string) => {
+  return prisma.membership.findMany({
+    where: { userId },
+    include: { mess: { select: { id: true, name: true, address: true, inviteCode: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+});
+
+// cookie-তে রাখা mess, না থাকলে প্রথম ACTIVE mess
+export const getActiveMembership = cache(async (userId: string) => {
+  const all = await getMyMemberships(userId);
+  const active = all.filter((m) => m.status === "ACTIVE");
+  const cookieId = (await cookies()).get(ACTIVE_MESS_COOKIE)?.value;
+  return active.find((m) => m.messId === cookieId) ?? active[0] ?? null;
+}) ;
+
+export async function requireActiveMembership() {
+  const session = await requireSession();
+  const membership = await getActiveMembership(session.user.id);
+  if (!membership) redirect("/join-mess");
+  return { session, membership };
+}
+
+// কেবল ACTIVE ADMIN হলেই membership ফেরত দেয়
+export async function getAdminMembership(userId: string, messId: string) {
+  const m = await prisma.membership.findUnique({
+    where: { userId_messId: { userId, messId } },
+  });
+  return m && m.status === "ACTIVE" && m.role === "ADMIN" ? m : null;
+}

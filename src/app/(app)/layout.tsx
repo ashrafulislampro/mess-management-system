@@ -1,22 +1,33 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { siteConfig } from "@/lib/site-config";
 import SignOutButton from "@/components/auth/SignOutButton";
+import { getActiveMembership, requireSession } from "@/lib/tenant";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await getServerSession(authOptions);
-  if (!session) redirect("/login");
+  const session = await requireSession();
+  const active = await getActiveMembership(session.user.id);
+
+  const links = [
+    { href: "/dashboard", label: "Dashboard" },
+    ...(active ? [{ href: "/members", label: "Members" }] : []),
+    { href: "/join-mess", label: "Join / Create" },
+  ];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
           <Link href="/dashboard" className="flex items-center gap-2 font-bold">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">M</span>
             {siteConfig.name}
           </Link>
+          <nav className="order-3 flex w-full gap-4 overflow-x-auto text-sm font-medium text-slate-600 sm:order-none sm:w-auto">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className="whitespace-nowrap hover:text-emerald-700">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-slate-600 sm:block">{session.user.name}</span>
             <SignOutButton />

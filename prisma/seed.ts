@@ -27,6 +27,7 @@ const DEMO_INVITE_CODE = "DEMO2026";
 
 // ---------- ছোট helper ----------
 // একই seed থেকে সবসময় একই ডেমো ডেটা তৈরির জন্য pseudo-random
+
 function makeRng(seed: number) {
   return () => {
     seed |= 0;
