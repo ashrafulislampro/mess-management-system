@@ -13,21 +13,28 @@ export async function requireSession() {
   return session;
 }
 
-export const getMyMemberships = cache(async (userId: string) => {
+async function loadMyMemberships(userId: string) {
   return prisma.membership.findMany({
     where: { userId },
     include: { mess: { select: { id: true, name: true, address: true, inviteCode: true } } },
     orderBy: { createdAt: "asc" },
   });
-});
+}
 
 // cookie-তে রাখা mess, না থাকলে প্রথম ACTIVE mess
-export const getActiveMembership = cache(async (userId: string) => {
-  const all = await getMyMemberships(userId);
+async function loadActiveMembership(userId: string) {
+  const all = await loadMyMemberships(userId);
   const active = all.filter((m) => m.status === "ACTIVE");
   const cookieId = (await cookies()).get(ACTIVE_MESS_COOKIE)?.value;
   return active.find((m) => m.messId === cookieId) ?? active[0] ?? null;
-}) ;
+}
+
+// পেজ রেন্ডারে একই রিকোয়েস্টে বারবার কুয়েরি এড়াতে cache
+export const getMyMemberships = cache(loadMyMemberships);
+export const getActiveMembership = cache(loadActiveMembership);
+
+// server action থেকে cache ছাড়া ব্যবহার করুন
+export { loadActiveMembership };
 
 export async function requireActiveMembership() {
   const session = await requireSession();

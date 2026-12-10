@@ -7,3 +7,25 @@ html {
 section[id] {
   scroll-margin-top: 4.5rem;
 }
+
+/* Tailwind v4-এ button-এর cursor ডিফল্ট থাকে।
+   যেসব উপাদান ক্লিক বা বাছাই করা যায়, সেগুলোতে হাতের (pointer) কার্সর দেখাবে। */
+@layer base {
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="date"]:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}

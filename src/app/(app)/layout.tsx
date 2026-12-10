@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import { siteConfig } from "@/lib/site-config";
+import { isAdmin } from "@/lib/permissions";
 import SignOutButton from "@/components/auth/SignOutButton";
 import { getActiveMembership, requireSession } from "@/lib/tenant";
 
@@ -7,11 +9,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await requireSession();
   const active = await getActiveMembership(session.user.id);
 
-  const links = [
-    { href: "/dashboard", label: "Dashboard" },
-    ...(active ? [{ href: "/members", label: "Members" }] : []),
-    { href: "/join-mess", label: "Join / Create" },
-  ];
+  let pendingApprovals = 0;
+  if (active && isAdmin(active.role)) {
+    pendingApprovals = await prisma.approvalRequest.count({
+      where: { messId: active.messId, status: "PENDING" },
+    });
+  }
+
+  const links: { href: string; label: string }[] = [{ href: "/dashboard", label: "Dashboard" }];
+  if (active) {
+    links.push({ href: "/meals", label: "Meals" });
+    if (isAdmin(active.role)) {
+      links.push({ href: "/approvals", label: pendingApprovals > 0 ? `Approvals (${pendingApprovals})` : "Approvals" });
+    }
+    links.push({ href: "/members", label: "Members" });
+  }
+  links.push({ href: "/join-mess", label: "Join / Create" });
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

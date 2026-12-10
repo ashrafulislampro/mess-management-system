@@ -41,7 +41,7 @@ export default async function MembersPage() {
                   <p className="font-medium">{m.user.name}</p>
                   <p className="text-sm text-slate-600">{m.user.email}{m.user.phone ? ` · ${m.user.phone}` : ""}</p>
                 </div>
-                <MemberActions membershipId={m.id} status="PENDING" role={m.role} />
+                <MemberActions membershipId={m.id} status="PENDING" role={m.role} name={m.user.name} />
               </li>
             ))}
           </ul>
@@ -65,7 +65,7 @@ export default async function MembersPage() {
                 )}
               </div>
               {admin ? (
-                <MemberActions membershipId={m.id} status="ACTIVE" role={m.role} />
+                <MemberActions membershipId={m.id} status="ACTIVE" role={m.role} name={m.user.name} />
               ) : null}
             </li>
           ))}

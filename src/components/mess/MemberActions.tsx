@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { MessRole } from "@prisma/client";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import {
   approveMemberAction,
   changeRoleAction,
@@ -15,13 +16,16 @@ export default function MemberActions({
   membershipId,
   status,
   role,
+  name,
 }: {
   membershipId: string;
   status: "ACTIVE" | "PENDING";
   role: MessRole;
+  name?: string;
 }) {
   const [selected, setSelected] = useState<MessRole>(status === "PENDING" ? "VIEWER" : role);
   const [error, setError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function run(fn: () => Promise<{ error?: string }>) {
@@ -73,11 +77,7 @@ export default function MemberActions({
         ) : (
           <button
             disabled={pending}
-            onClick={() => {
-              if (confirm("এই সদস্যকে mess থেকে সরাবেন? তার আগের এন্ট্রি মুছবে না।")) {
-                run(() => removeMemberAction(membershipId));
-              }
-            }}
+            onClick={() => setConfirmRemove(true)}
             className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
           >
             Remove
@@ -85,6 +85,20 @@ export default function MemberActions({
         )}
       </div>
       {error && <p className="text-xs text-red-600">{error}</p>}
+
+      <ConfirmDialog
+        open={confirmRemove}
+        danger
+        title="সদস্যকে সরাবেন?"
+        message={`${name ? `${name}-কে` : "এই সদস্যকে"} mess থেকে সরানো হবে। তার আগের এন্ট্রি (মিল, জমা ইত্যাদি) মুছবে না।`}
+        confirmLabel="সরান"
+        cancelLabel="বাতিল"
+        onConfirm={() => {
+          setConfirmRemove(false);
+          run(() => removeMemberAction(membershipId));
+        }}
+        onCancel={() => setConfirmRemove(false)}
+      />
     </div>
   );
 }
