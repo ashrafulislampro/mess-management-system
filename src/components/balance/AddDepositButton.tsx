@@ -8,13 +8,16 @@ export default function AddDepositButton({
   defaultDate,
   minDate,
   maxDate,
+  prefill,
 }: {
   members: { id: string; name: string }[];
+  prefill?: { membershipId?: string; amount?: number; date?: string };
   defaultDate: string;
   minDate: string;
   maxDate: string;
 }) {
-  const [open, setOpen] = useState(false);
+  // Issue থেকে এলে (prefill থাকলে) নিজে থেকেই খুলে যায়
+  const [open, setOpen] = useState(!!prefill);
 
   return (
     <>
@@ -28,6 +31,7 @@ export default function AddDepositButton({
         open={open}
         onClose={() => setOpen(false)}
         mode="add"
+        prefill={prefill}
         members={members}
         defaultDate={defaultDate}
         minDate={minDate}

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { approveRequestAction, rejectRequestAction } from "@/actions/approval.actions";
 
-export default function ApprovalActions({ requestId }: { requestId: string }) {
+export default function ApprovalActions({ requestId, approveLabel = "Approve delete" }: { requestId: string; approveLabel?: string }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -23,7 +23,7 @@ export default function ApprovalActions({ requestId }: { requestId: string }) {
           onClick={() => run(() => approveRequestAction(requestId))}
           className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
         >
-          Approve delete
+          {approveLabel}
         </button>
         <button
           disabled={pending}

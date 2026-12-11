@@ -27,7 +27,7 @@ export default async function ApprovalsPage() {
   const idsOf = (type: string) => all.filter((r) => r.entityType === type).map((r) => r.entityId);
   const userIds = [...new Set(all.flatMap((r) => [r.requestedById, r.reviewedById].filter(Boolean) as string[]))];
 
-  const [meals, deposits, users] = await Promise.all([
+  const [meals, deposits, memberRecs, users] = await Promise.all([
     prisma.meal.findMany({
       where: { id: { in: idsOf("Meal") } },
       include: { membership: { include: { user: { select: { name: true } } } } },
@@ -36,13 +36,26 @@ export default async function ApprovalsPage() {
       where: { id: { in: idsOf("Deposit") } },
       include: { membership: { include: { user: { select: { name: true } } } } },
     }),
+    prisma.membership.findMany({
+      where: { id: { in: idsOf("Membership") } },
+      include: { user: { select: { name: true, email: true } } },
+    }),
     prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }),
   ]);
   const mealMap = new Map(meals.map((m) => [m.id, m]));
   const depositMap = new Map(deposits.map((d) => [d.id, d]));
+  const memberMap = new Map(memberRecs.map((m) => [m.id, m]));
   const userMap = new Map(users.map((u) => [u.id, u.name]));
 
   function describe(entityType: string, entityId: string) {
+    if (entityType === "Membership") {
+      const m = memberMap.get(entityId);
+      if (!m) return { title: "সদস্য (পাওয়া যায়নি)", detail: "" };
+      return {
+        title: `${m.user.name} — mess থেকে সরানো`,
+        detail: `${m.user.email} · বর্তমান role ${m.role}`,
+      };
+    }
     if (entityType === "Deposit") {
       const d = depositMap.get(entityId);
       if (!d) return { title: "Deposit (এন্ট্রি পাওয়া যায়নি)", detail: "" };
@@ -66,7 +79,7 @@ export default async function ApprovalsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Approvals</h1>
-        <p className="mt-1 text-slate-600">Editor-দের পাঠানো ডিলিটের অনুরোধ এখানে অনুমোদন বা বাতিল করুন।</p>
+        <p className="mt-1 text-slate-600">Editor-দের পাঠানো ডিলিট ও সদস্য সরানোর অনুরোধ এখানে অনুমোদন বা বাতিল করুন।</p>
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -90,7 +103,7 @@ export default async function ApprovalsPage() {
                       {r.reason ? ` · কারণ: ${r.reason}` : ""}
                     </p>
                   </div>
-                  <ApprovalActions requestId={r.id} />
+                  <ApprovalActions requestId={r.id} approveLabel={r.entityType === "Membership" ? "Approve removal" : "Approve delete"} />
                 </li>
               );
             })}
@@ -111,7 +124,7 @@ export default async function ApprovalsPage() {
                     {d.title}
                   </span>
                   <span className={r.status === "APPROVED" ? "text-red-600" : "text-slate-500"}>
-                    {r.status === "APPROVED" ? "ডিলিট অনুমোদিত" : "বাতিল"} · {userMap.get(r.reviewedById ?? "") ?? "—"}
+                    {r.status === "APPROVED" ? (r.entityType === "Membership" ? "সরানো অনুমোদিত" : "ডিলিট অনুমোদিত") : "বাতিল"} · {userMap.get(r.reviewedById ?? "") ?? "—"}
                   </span>
                 </li>
               );

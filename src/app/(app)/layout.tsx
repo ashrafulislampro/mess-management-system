@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { siteConfig } from "@/lib/site-config";
-import { isAdmin } from "@/lib/permissions";
+import { canComment, canEdit, isAdmin } from "@/lib/permissions";
 import SignOutButton from "@/components/auth/SignOutButton";
 import { getActiveMembership, requireSession } from "@/lib/tenant";
 
@@ -16,10 +16,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     });
   }
 
+  // সমস্যা (Issues) দেখতে পায় Admin, Editor ও Commentor; চলমান সংখ্যা দেখায় Admin ও Editor-কে
+  let openIssues = 0;
+  if (active && canEdit(active.role)) {
+    openIssues = await prisma.issue.count({ where: { messId: active.messId, status: "OPEN" } });
+  }
+
   const links: { href: string; label: string }[] = [{ href: "/dashboard", label: "Dashboard" }];
   if (active) {
     links.push({ href: "/meals", label: "Meals" });
     links.push({ href: "/balance", label: "Balance" });
+    if (canComment(active.role)) {
+      links.push({ href: "/issues", label: openIssues > 0 ? `Issues (${openIssues})` : "Issues" });
+    }
     if (isAdmin(active.role)) {
       links.push({ href: "/approvals", label: pendingApprovals > 0 ? `Approvals (${pendingApprovals})` : "Approvals" });
     }

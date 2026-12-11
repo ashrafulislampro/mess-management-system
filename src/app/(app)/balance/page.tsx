@@ -11,6 +11,7 @@ import { COUNTED_STATUSES } from "@/lib/meals";
 import { money, signedMoney } from "@/lib/money";
 import AddDepositButton from "@/components/balance/AddDepositButton";
 import DepositRowActions from "@/components/balance/DepositRowActions";
+import ReportIssueButton from "@/components/issues/ReportIssueButton";
 
 export const metadata = { title: "Balance Sheet" };
 
@@ -19,7 +20,7 @@ const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sho
 export default async function BalancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; addFor?: string; amount?: string; date?: string }>;
 }) {
   const { membership } = await requireActiveMembership();
   const sp = await searchParams;
@@ -83,12 +84,37 @@ export default async function BalancePage({
   const maxDate = toDateStr(year, month, isCurrent ? today.day : daysInMonth(year, month));
   const defaultDate = maxDate;
 
+  // Issue থেকে আসা আগে-ভরা তথ্য (শুধু সম্পাদনার অনুমতি থাকলে)
+  let prefill: { membershipId?: string; amount?: number; date?: string } | undefined;
+  if (editable && sp.addFor && activeMembers.some((m) => m.id === sp.addFor)) {
+    const amt = Number(sp.amount);
+    const okDate = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date >= minDate && sp.date <= maxDate;
+    prefill = {
+      membershipId: sp.addFor,
+      amount: Number.isFinite(amt) && amt > 0 ? amt : undefined,
+      date: okDate ? sp.date : undefined,
+    };
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Balance Sheet</h1>
           <p className="mt-1 text-slate-600">{membership.mess.name} · জমার হিসাব</p>
+          {membership.role === "COMMENTOR" && (
+            <div className="mt-3">
+              <ReportIssueButton
+                label="⚠ জমার সমস্যা জানান"
+                members={activeMembers}
+                selfId={membership.id}
+                defaultType="DEPOSIT"
+                lockType
+                defaultMembershipId={membership.id}
+                maxDate={toDateStr(today.year, today.month, today.day)}
+              />
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Link href={`/balance?month=${monthKey(prevYm.year, prevYm.month)}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50">←</Link>
@@ -186,7 +212,7 @@ export default async function BalancePage({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">জমার তালিকা</h2>
           {editable && (
-            <AddDepositButton members={activeMembers} defaultDate={defaultDate} minDate={minDate} maxDate={maxDate} />
+            <AddDepositButton members={activeMembers} defaultDate={defaultDate} minDate={minDate} maxDate={maxDate} prefill={prefill} />
           )}
         </div>
 

@@ -91,6 +91,19 @@ enum PaymentStatus {
   CANCELLED
 }
 
+enum IssueType {
+  MEAL // মিলের সংখ্যা ভুল
+  DEPOSIT // জমা রেকর্ড হয়নি বা ভুল
+  MEMBER // সদস্য mess ছেড়ে গেছে, সরানোর অনুরোধ
+  OTHER
+}
+
+enum IssueStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
 // ------------------------------------------------------------
 // Users & Mess
 // ------------------------------------------------------------
@@ -131,6 +144,7 @@ model Mess {
   approvals         ApprovalRequest[]
   auditLogs         AuditLog[]
   subscription      Subscription?
+  issues            Issue[]
 }
 
 // একজন user একটি mess-এ একটি membership পায়
@@ -381,6 +395,52 @@ model AuditLog {
 
   @@index([messId, createdAt])
   @@index([entityType, entityId])
+}
+
+// ------------------------------------------------------------
+// Issues — Commentor (ও অন্যরা) যে সমস্যা জানায়, তার আলোচনা ও সমাধান
+// ------------------------------------------------------------
+
+model Issue {
+  id          String      @id @default(cuid())
+  messId      String
+  type        IssueType
+  status      IssueStatus @default(OPEN)
+  title       String
+  description String?
+
+  // যে সদস্যকে নিয়ে সমস্যা (membership id)
+  targetMembershipId String?
+  // মিল বা জমার তারিখ
+  date               DateTime? @db.Date
+  // MEAL: দাবিকৃত সঠিক মোট মিল, DEPOSIT: দাবিকৃত জমার পরিমাণ
+  claimedMeals       Decimal?  @db.Decimal(4, 1)
+  claimedAmount      Decimal?  @db.Decimal(12, 2)
+
+  createdById    String // user id
+  resolvedById   String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  mess     Mess           @relation(fields: [messId], references: [id], onDelete: Cascade)
+  comments IssueComment[]
+
+  @@index([messId, status, createdAt])
+  @@index([targetMembershipId])
+}
+
+model IssueComment {
+  id        String   @id @default(cuid())
+  issueId   String
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, createdAt])
 }
 
 // ------------------------------------------------------------

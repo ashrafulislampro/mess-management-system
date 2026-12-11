@@ -19,15 +19,21 @@ type Props = {
   mode: "add" | "edit";
   members: { id: string; name: string }[];
   initial?: DepositInitial;
+  /** নতুন জমা যোগের সময় আগে থেকে ভরা তথ্য (যেমন Issue থেকে) */
+  prefill?: { membershipId?: string; amount?: number; date?: string };
   defaultDate: string;
   minDate: string;
   maxDate: string;
 };
 
-function Body({ onClose, mode, members, initial, defaultDate, minDate, maxDate }: Omit<Props, "open">) {
-  const [membershipId, setMembershipId] = useState(initial?.membershipId ?? members[0]?.id ?? "");
-  const [date, setDate] = useState(initial?.date ?? defaultDate);
-  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+function Body({ onClose, mode, members, initial, prefill, defaultDate, minDate, maxDate }: Omit<Props, "open">) {
+  const [membershipId, setMembershipId] = useState(
+    initial?.membershipId ?? prefill?.membershipId ?? members[0]?.id ?? ""
+  );
+  const [date, setDate] = useState(initial?.date ?? prefill?.date ?? defaultDate);
+  const [amount, setAmount] = useState(
+    initial ? String(initial.amount) : prefill?.amount ? String(prefill.amount) : ""
+  );
   const [note, setNote] = useState(initial?.note ?? "");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();

@@ -9,6 +9,7 @@ import {
 } from "@/lib/dates";
 import { COUNTED_STATUSES, fmt, guestTotal, mealTotal, toMealValues, type MealValues } from "@/lib/meals";
 import DatePicker from "@/components/meals/DatePicker";
+import ReportIssueButton from "@/components/issues/ReportIssueButton";
 import DayMealForm, { type DayMember } from "@/components/meals/DayMealForm";
 
 export const metadata = { title: "Meal Sheet" };
@@ -122,6 +123,20 @@ export default async function MealsPage({
         <div>
           <h1 className="text-2xl font-bold">Meal Sheet</h1>
           <p className="mt-1 text-slate-600">{membership.mess.name}</p>
+          {membership.role === "COMMENTOR" && (
+            <div className="mt-3">
+              <ReportIssueButton
+                label="⚠ মিলে ভুল দেখছেন? জানান"
+                members={members.filter((m) => m.status === "ACTIVE").map((m) => ({ id: m.id, name: m.user.name }))}
+                selfId={membership.id}
+                defaultType="MEAL"
+                lockType
+                defaultMembershipId={membership.id}
+                defaultDate={selectedDay ? toDateStr(year, month, selectedDay) : toDateStr(today.year, today.month, today.day)}
+                maxDate={toDateStr(today.year, today.month, today.day)}
+              />
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Link href={`/meals?month=${monthKey(prev.year, prev.month)}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50">←</Link>

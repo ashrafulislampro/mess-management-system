@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { writeAudit } from "@/lib/audit";
-import { getAdminMembership, requireSession } from "@/lib/tenant";
+import { getAdminMembership, loadActiveMembership, requireSession } from "@/lib/tenant";
+import { createRemovalRequest, editorRemovalBlocker, hasPendingRemoval } from "@/lib/member-removal";
 import { ROLES } from "@/lib/permissions";
 import type { MessRole } from "@prisma/client";
 
@@ -133,4 +134,33 @@ export async function removeMemberAction(membershipId: string): Promise<Result> 
     });
   });
   return done();
+}
+
+// Editor: সদস্য সরানোর জন্য Admin-এর অনুমোদন চায়। Admin সরাসরি removeMemberAction ব্যবহার করে।
+export async function requestMemberRemovalAction(membershipId: string, reason?: string): Promise<Result> {
+  const session = await requireSession();
+  const actor = await loadActiveMembership(session.user.id);
+  if (!actor || actor.role !== "EDITOR") return { error: "এই কাজ শুধু Editor-এর জন্য (Admin সরাসরি সরাতে পারেন)" };
+
+  const target = await prisma.membership.findUnique({ where: { id: membershipId } });
+  if (!target || target.messId !== actor.messId) return { error: "সদস্য পাওয়া যায়নি" };
+  if (target.status !== "ACTIVE") return { error: "সদস্য সক্রিয় নন" };
+
+  const blocker = editorRemovalBlocker(actor, target);
+  if (blocker) return { error: blocker };
+  if (await hasPendingRemoval(target.messId, target.id)) {
+    return { error: "সরানোর অনুরোধ আগেই Admin-এর কাছে পাঠানো হয়েছে" };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await createRemovalRequest(tx, {
+      target,
+      requestedById: session.user.id,
+      reason: (reason ?? "").trim().slice(0, 200) || null,
+    });
+  });
+
+  revalidatePath("/members");
+  revalidatePath("/approvals");
+  return {};
 }
