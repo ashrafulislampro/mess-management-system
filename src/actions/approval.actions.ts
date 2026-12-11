@@ -15,6 +15,9 @@ async function loadRequest(requestId: string) {
   const admin = await getAdminMembership(session.user.id, request.messId);
   if (!admin) return { error: "এই কাজের অনুমতি শুধু Admin-এর" as const };
   if (request.status !== "PENDING") return { error: "এই অনুরোধ আগেই নিষ্পত্তি হয়েছে" as const };
+  if (request.action !== "DELETE" || !["Meal", "Deposit"].includes(request.entityType)) {
+    return { error: "এই ধরনের অনুরোধ এখনও সমর্থিত নয়" as const };
+  }
 
   return { session, request };
 }
@@ -22,6 +25,7 @@ async function loadRequest(requestId: string) {
 function done(): Result {
   revalidatePath("/approvals");
   revalidatePath("/meals");
+  revalidatePath("/balance");
   return {};
 }
 
@@ -30,22 +34,39 @@ export async function approveRequestAction(requestId: string): Promise<Result> {
   if ("error" in ctx) return { error: ctx.error };
   const { session, request } = ctx;
 
-  // এখন শুধু Meal-এর DELETE সমর্থিত; অন্য sheet পরে যুক্ত হবে
-  if (request.entityType !== "Meal" || request.action !== "DELETE") {
-    return { error: "এই ধরনের অনুরোধ এখনও সমর্থিত নয়" };
+  const closedMsg = "মাসের হিসাব বন্ধ হয়ে গেছে, তাই অনুমোদন করা যাবে না। অনুরোধ বাতিল করুন";
+
+  if (request.entityType === "Meal") {
+    const rec = await prisma.meal.findUnique({ where: { id: request.entityId }, include: { month: true } });
+    if (!rec || rec.messId !== request.messId) return { error: "এন্ট্রি পাওয়া যায়নি" };
+    if (rec.month.status === "CLOSED") return { error: closedMsg };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.meal.update({ where: { id: rec.id }, data: { status: "DELETED", deletedAt: new Date() } });
+      await tx.approvalRequest.update({
+        where: { id: request.id },
+        data: { status: "APPROVED", reviewedById: session.user.id, reviewedAt: new Date() },
+      });
+      await writeAudit(tx, {
+        messId: request.messId,
+        userId: session.user.id,
+        action: "DELETE_APPROVE",
+        entityType: "Meal",
+        entityId: rec.id,
+        before: { status: "PENDING_DELETE" },
+        after: { status: "DELETED" },
+      });
+    });
+    return done();
   }
 
-  const meal = await prisma.meal.findUnique({ where: { id: request.entityId }, include: { month: true } });
-  if (!meal || meal.messId !== request.messId) return { error: "এন্ট্রি পাওয়া যায়নি" };
-  if (meal.month.status === "CLOSED") {
-    return { error: "মাসের হিসাব বন্ধ হয়ে গেছে, তাই অনুমোদন করা যাবে না। অনুরোধ বাতিল করুন" };
-  }
+  // Deposit
+  const rec = await prisma.deposit.findUnique({ where: { id: request.entityId }, include: { month: true } });
+  if (!rec || rec.messId !== request.messId) return { error: "এন্ট্রি পাওয়া যায়নি" };
+  if (rec.month.status === "CLOSED") return { error: closedMsg };
 
   await prisma.$transaction(async (tx) => {
-    await tx.meal.update({
-      where: { id: meal.id },
-      data: { status: "DELETED", deletedAt: new Date() },
-    });
+    await tx.deposit.update({ where: { id: rec.id }, data: { status: "DELETED", deletedAt: new Date() } });
     await tx.approvalRequest.update({
       where: { id: request.id },
       data: { status: "APPROVED", reviewedById: session.user.id, reviewedAt: new Date() },
@@ -54,8 +75,8 @@ export async function approveRequestAction(requestId: string): Promise<Result> {
       messId: request.messId,
       userId: session.user.id,
       action: "DELETE_APPROVE",
-      entityType: "Meal",
-      entityId: meal.id,
+      entityType: "Deposit",
+      entityId: rec.id,
       before: { status: "PENDING_DELETE" },
       after: { status: "DELETED" },
     });
@@ -68,15 +89,14 @@ export async function rejectRequestAction(requestId: string): Promise<Result> {
   if ("error" in ctx) return { error: ctx.error };
   const { session, request } = ctx;
 
-  if (request.entityType !== "Meal" || request.action !== "DELETE") {
-    return { error: "এই ধরনের অনুরোধ এখনও সমর্থিত নয়" };
-  }
-
   await prisma.$transaction(async (tx) => {
-    await tx.meal.updateMany({
-      where: { id: request.entityId, messId: request.messId, status: "PENDING_DELETE" },
-      data: { status: "ACTIVE", deletedById: null, deletedAt: null },
-    });
+    const restore = {
+      where: { id: request.entityId, messId: request.messId, status: "PENDING_DELETE" as const },
+      data: { status: "ACTIVE" as const, deletedById: null, deletedAt: null },
+    };
+    if (request.entityType === "Meal") await tx.meal.updateMany(restore);
+    else await tx.deposit.updateMany(restore);
+
     await tx.approvalRequest.update({
       where: { id: request.id },
       data: { status: "REJECTED", reviewedById: session.user.id, reviewedAt: new Date() },
@@ -85,7 +105,7 @@ export async function rejectRequestAction(requestId: string): Promise<Result> {
       messId: request.messId,
       userId: session.user.id,
       action: "DELETE_REJECT",
-      entityType: "Meal",
+      entityType: request.entityType,
       entityId: request.entityId,
       before: { status: "PENDING_DELETE" },
       after: { status: "ACTIVE" },

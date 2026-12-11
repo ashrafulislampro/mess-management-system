@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const links: { href: string; label: string }[] = [{ href: "/dashboard", label: "Dashboard" }];
   if (active) {
     links.push({ href: "/meals", label: "Meals" });
+    links.push({ href: "/balance", label: "Balance" });
     if (isAdmin(active.role)) {
       links.push({ href: "/approvals", label: pendingApprovals > 0 ? `Approvals (${pendingApprovals})` : "Approvals" });
     }

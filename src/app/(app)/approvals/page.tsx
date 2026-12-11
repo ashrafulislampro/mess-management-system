@@ -4,6 +4,7 @@ import { requireActiveMembership } from "@/lib/tenant";
 import { isAdmin } from "@/lib/permissions";
 import { dateLabel } from "@/lib/dates";
 import { fmt, guestTotal, mealTotal, toMealValues } from "@/lib/meals";
+import { money } from "@/lib/money";
 import ApprovalActions from "@/components/meals/ApprovalActions";
 
 export const metadata = { title: "Approvals" };
@@ -14,10 +15,7 @@ export default async function ApprovalsPage() {
   const messId = membership.messId;
 
   const [pending, recent] = await Promise.all([
-    prisma.approvalRequest.findMany({
-      where: { messId, status: "PENDING" },
-      orderBy: { createdAt: "asc" },
-    }),
+    prisma.approvalRequest.findMany({ where: { messId, status: "PENDING" }, orderBy: { createdAt: "asc" } }),
     prisma.approvalRequest.findMany({
       where: { messId, status: { not: "PENDING" } },
       orderBy: { reviewedAt: "desc" },
@@ -26,26 +24,40 @@ export default async function ApprovalsPage() {
   ]);
 
   const all = [...pending, ...recent];
-  const mealIds = all.filter((r) => r.entityType === "Meal").map((r) => r.entityId);
+  const idsOf = (type: string) => all.filter((r) => r.entityType === type).map((r) => r.entityId);
   const userIds = [...new Set(all.flatMap((r) => [r.requestedById, r.reviewedById].filter(Boolean) as string[]))];
 
-  const [meals, users] = await Promise.all([
+  const [meals, deposits, users] = await Promise.all([
     prisma.meal.findMany({
-      where: { id: { in: mealIds } },
+      where: { id: { in: idsOf("Meal") } },
+      include: { membership: { include: { user: { select: { name: true } } } } },
+    }),
+    prisma.deposit.findMany({
+      where: { id: { in: idsOf("Deposit") } },
       include: { membership: { include: { user: { select: { name: true } } } } },
     }),
     prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }),
   ]);
   const mealMap = new Map(meals.map((m) => [m.id, m]));
+  const depositMap = new Map(deposits.map((d) => [d.id, d]));
   const userMap = new Map(users.map((u) => [u.id, u.name]));
 
-  function describe(entityId: string) {
+  function describe(entityType: string, entityId: string) {
+    if (entityType === "Deposit") {
+      const d = depositMap.get(entityId);
+      if (!d) return { title: "Deposit (এন্ট্রি পাওয়া যায়নি)", detail: "" };
+      const dt = d.date;
+      return {
+        title: `${d.membership.user.name} — ${dateLabel(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate())}`,
+        detail: `জমা ${money(Number(d.amount))}${d.note ? ` · ${d.note}` : ""}`,
+      };
+    }
     const m = mealMap.get(entityId);
     if (!m) return { title: "Meal (এন্ট্রি পাওয়া যায়নি)", detail: "" };
     const v = toMealValues(m);
-    const d = m.date;
+    const dt = m.date;
     return {
-      title: `${m.membership.user.name} — ${dateLabel(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate())}`,
+      title: `${m.membership.user.name} — ${dateLabel(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate())}`,
       detail: `B ${fmt(v.breakfast)} · L ${fmt(v.lunch)} · D ${fmt(v.dinner)} · Guest ${fmt(guestTotal(v))} (মোট ${fmt(mealTotal(v))})`,
     };
   }
@@ -64,7 +76,7 @@ export default async function ApprovalsPage() {
         ) : (
           <ul className="mt-3 divide-y divide-slate-100">
             {pending.map((r) => {
-              const d = describe(r.entityId);
+              const d = describe(r.entityType, r.entityId);
               return (
                 <li key={r.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -91,10 +103,13 @@ export default async function ApprovalsPage() {
           <h2 className="font-semibold">সাম্প্রতিক সিদ্ধান্ত</h2>
           <ul className="mt-3 divide-y divide-slate-100 text-sm">
             {recent.map((r) => {
-              const d = describe(r.entityId);
+              const d = describe(r.entityType, r.entityId);
               return (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span>{d.title}</span>
+                  <span>
+                    <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{r.entityType}</span>
+                    {d.title}
+                  </span>
                   <span className={r.status === "APPROVED" ? "text-red-600" : "text-slate-500"}>
                     {r.status === "APPROVED" ? "ডিলিট অনুমোদিত" : "বাতিল"} · {userMap.get(r.reviewedById ?? "") ?? "—"}
                   </span>
