@@ -8,7 +8,7 @@ import { performRemoval, removalBlocker } from "@/lib/member-removal";
 
 type Result = { error?: string };
 
-const SUPPORTED = ["Meal", "Deposit", "Membership"];
+const SUPPORTED = ["Meal", "Deposit", "MarketEntry", "UtilityBill", "Membership"];
 
 function issueIdOf(payload: unknown): string | null {
   if (payload && typeof payload === "object" && "issueId" in payload) {
@@ -37,6 +37,8 @@ function done(): Result {
   revalidatePath("/approvals");
   revalidatePath("/meals");
   revalidatePath("/balance");
+  revalidatePath("/market");
+  revalidatePath("/utilities");
   revalidatePath("/members");
   revalidatePath("/issues");
   return {};
@@ -95,6 +97,48 @@ export async function approveRequestAction(requestId: string): Promise<Result> {
     return done();
   }
 
+  if (request.entityType === "MarketEntry") {
+    const rec = await prisma.marketEntry.findUnique({ where: { id: request.entityId }, include: { month: true } });
+    if (!rec || rec.messId !== request.messId) return { error: "এন্ট্রি পাওয়া যায়নি" };
+    if (rec.month.status === "CLOSED") return { error: closedMsg };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.marketEntry.update({ where: { id: rec.id }, data: { status: "DELETED", deletedAt: new Date() } });
+      await tx.approvalRequest.update(approve);
+      await writeAudit(tx, {
+        messId: request.messId,
+        userId: session.user.id,
+        action: "DELETE_APPROVE",
+        entityType: "MarketEntry",
+        entityId: rec.id,
+        before: { status: "PENDING_DELETE" },
+        after: { status: "DELETED" },
+      });
+    });
+    return done();
+  }
+
+  if (request.entityType === "UtilityBill") {
+    const rec = await prisma.utilityBill.findUnique({ where: { id: request.entityId }, include: { month: true } });
+    if (!rec || rec.messId !== request.messId) return { error: "বিল পাওয়া যায়নি" };
+    if (rec.month.status === "CLOSED") return { error: closedMsg };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.utilityBill.update({ where: { id: rec.id }, data: { status: "DELETED", deletedAt: new Date() } });
+      await tx.approvalRequest.update(approve);
+      await writeAudit(tx, {
+        messId: request.messId,
+        userId: session.user.id,
+        action: "DELETE_APPROVE",
+        entityType: "UtilityBill",
+        entityId: rec.id,
+        before: { status: "PENDING_DELETE" },
+        after: { status: "DELETED" },
+      });
+    });
+    return done();
+  }
+
   // Membership: সদস্যকে mess থেকে সরানো
   const target = await prisma.membership.findUnique({ where: { id: request.entityId } });
   if (!target || target.messId !== request.messId) return { error: "সদস্য পাওয়া যায়নি" };
@@ -127,13 +171,15 @@ export async function rejectRequestAction(requestId: string): Promise<Result> {
   const { session, request } = ctx;
 
   await prisma.$transaction(async (tx) => {
-    if (request.entityType === "Meal" || request.entityType === "Deposit") {
+    if (["Meal", "Deposit", "MarketEntry", "UtilityBill"].includes(request.entityType)) {
       const restore = {
         where: { id: request.entityId, messId: request.messId, status: "PENDING_DELETE" as const },
         data: { status: "ACTIVE" as const, deletedById: null, deletedAt: null },
       };
       if (request.entityType === "Meal") await tx.meal.updateMany(restore);
-      else await tx.deposit.updateMany(restore);
+      else if (request.entityType === "Deposit") await tx.deposit.updateMany(restore);
+      else if (request.entityType === "MarketEntry") await tx.marketEntry.updateMany(restore);
+      else await tx.utilityBill.updateMany(restore);
     } else {
       // Membership: সদস্য আগের মতোই থাকে; সংশ্লিষ্ট সমস্যায় জানিয়ে রাখা হয়
       const issueId = issueIdOf(request.payload);

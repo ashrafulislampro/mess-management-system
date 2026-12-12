@@ -27,7 +27,7 @@ export default async function ApprovalsPage() {
   const idsOf = (type: string) => all.filter((r) => r.entityType === type).map((r) => r.entityId);
   const userIds = [...new Set(all.flatMap((r) => [r.requestedById, r.reviewedById].filter(Boolean) as string[]))];
 
-  const [meals, deposits, memberRecs, users] = await Promise.all([
+  const [meals, deposits, markets, utilities, memberRecs, users] = await Promise.all([
     prisma.meal.findMany({
       where: { id: { in: idsOf("Meal") } },
       include: { membership: { include: { user: { select: { name: true } } } } },
@@ -36,6 +36,11 @@ export default async function ApprovalsPage() {
       where: { id: { in: idsOf("Deposit") } },
       include: { membership: { include: { user: { select: { name: true } } } } },
     }),
+    prisma.marketEntry.findMany({
+      where: { id: { in: idsOf("MarketEntry") } },
+      include: { shopper: { include: { user: { select: { name: true } } } } },
+    }),
+    prisma.utilityBill.findMany({ where: { id: { in: idsOf("UtilityBill") } } }),
     prisma.membership.findMany({
       where: { id: { in: idsOf("Membership") } },
       include: { user: { select: { name: true, email: true } } },
@@ -45,9 +50,25 @@ export default async function ApprovalsPage() {
   const mealMap = new Map(meals.map((m) => [m.id, m]));
   const depositMap = new Map(deposits.map((d) => [d.id, d]));
   const memberMap = new Map(memberRecs.map((m) => [m.id, m]));
+  const marketMap = new Map(markets.map((m) => [m.id, m]));
+  const utilityMap = new Map(utilities.map((u) => [u.id, u]));
   const userMap = new Map(users.map((u) => [u.id, u.name]));
 
   function describe(entityType: string, entityId: string) {
+    if (entityType === "MarketEntry") {
+      const m = marketMap.get(entityId);
+      if (!m) return { title: "বাজার (এন্ট্রি পাওয়া যায়নি)", detail: "" };
+      const dt = m.date;
+      return {
+        title: `বাজার — ${dateLabel(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate())}`,
+        detail: `${money(Number(m.amount))}${m.shopper ? ` · বাজারকারী ${m.shopper.user.name}` : ""}${m.description ? ` · ${m.description}` : ""}`,
+      };
+    }
+    if (entityType === "UtilityBill") {
+      const u = utilityMap.get(entityId);
+      if (!u) return { title: "ইউটিলিটি (বিল পাওয়া যায়নি)", detail: "" };
+      return { title: `ইউটিলিটি বিল — ${u.title}`, detail: `${money(Number(u.amount))}${u.note ? ` · ${u.note}` : ""}` };
+    }
     if (entityType === "Membership") {
       const m = memberMap.get(entityId);
       if (!m) return { title: "সদস্য (পাওয়া যায়নি)", detail: "" };

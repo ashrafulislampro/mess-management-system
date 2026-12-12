@@ -26,6 +26,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (active) {
     links.push({ href: "/meals", label: "Meals" });
     links.push({ href: "/balance", label: "Balance" });
+    links.push({ href: "/market", label: "Market" });
+    links.push({ href: "/utilities", label: "Utilities" });
     if (canComment(active.role)) {
       links.push({ href: "/issues", label: openIssues > 0 ? `Issues (${openIssues})` : "Issues" });
     }
