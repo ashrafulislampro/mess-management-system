@@ -33,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
     if (isAdmin(active.role)) {
       links.push({ href: "/approvals", label: pendingApprovals > 0 ? `Approvals (${pendingApprovals})` : "Approvals" });
+      links.push({ href: "/month-close", label: "Month close" });
     }
     links.push({ href: "/members", label: "Members" });
   }

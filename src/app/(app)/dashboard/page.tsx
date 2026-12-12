@@ -2,8 +2,9 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getActiveMembership, getMyMemberships, requireSession } from "@/lib/tenant";
 import { setActiveMessAction } from "@/actions/mess.actions";
-import { dhakaToday, monthLabel, shiftMonth } from "@/lib/dates";
-import { COUNTED_STATUSES, fmt } from "@/lib/meals";
+import { dhakaToday, monthLabel } from "@/lib/dates";
+import { fmt } from "@/lib/meals";
+import { computeMonthReport } from "@/lib/month-report";
 import { money, signedMoney } from "@/lib/money";
 
 export const metadata = { title: "Dashboard" };
@@ -16,9 +17,6 @@ const statusLabel: Record<string, { text: string; cls: string }> = {
 };
 
 const monthShort = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
-const num = (v: unknown) => Number(v ?? 0);
-// শর্ত না মিললে ফাঁকা তালিকা (ধরন ঠিক রাখতে এই helper)
-const maybe = async <T,>(cond: unknown, fn: () => Promise<T[]>): Promise<T[]> => (cond ? fn() : []);
 const colorOf = (n: number) => (n < 0 ? "text-red-600" : n > 0 ? "text-emerald-700" : "text-slate-500");
 
 export default async function DashboardPage() {
@@ -57,6 +55,11 @@ export default async function DashboardPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {active.role === "ADMIN" && (
+                  <Link href="/month-close" className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                    Month closing
+                  </Link>
+                )}
                 <Link href="/members" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">
                   Members{pendingJoin > 0 ? ` (${pendingJoin} অনুরোধ)` : ""}
                 </Link>
@@ -97,7 +100,7 @@ export default async function DashboardPage() {
 
               {report.prevNote && <p className="mt-3 text-xs text-slate-600">{report.prevNote}</p>}
               <p className="mt-1 text-xs text-slate-500">
-                মিলের খরচ বর্তমান আনুমানিক Meal rate অনুযায়ী। বাজার ও মিল যোগ হলে এটি বদলাবে, মাস বন্ধ হলে চূড়ান্ত হবে।
+                মিলের খরচ বর্তমান Meal rate অনুযায়ী। বাজার ও মিল যোগ হলে এটি বদলাবে, Admin মাস বন্ধ করলে চূড়ান্ত হবে।
               </p>
             </section>
           )}
@@ -240,18 +243,13 @@ export default async function DashboardPage() {
 }
 
 // ------------------------------------------------------------
-// চলতি মাসের সব হিসাব একবারে বের করে
+// চলতি মাসের হিসাব। গণনা Month closing-এর সঙ্গে একই (lib/month-report.ts)
 // ------------------------------------------------------------
 async function loadReport(messId: string, myMembershipId: string) {
-  const today = dhakaToday();
-  const { year, month } = today;
-  const prevYm = shiftMonth(year, month, -1);
-  const counted = { in: [...COUNTED_STATUSES] };
+  const { year, month } = dhakaToday();
 
-  const [messMonth, prevMonth, activeCount, trendMonths] = await Promise.all([
+  const [messMonth, trendMonths] = await Promise.all([
     prisma.messMonth.findUnique({ where: { messId_year_month: { messId, year, month } } }),
-    prisma.messMonth.findUnique({ where: { messId_year_month: { messId, year: prevYm.year, month: prevYm.month } } }),
-    prisma.membership.count({ where: { messId, status: "ACTIVE" } }),
     prisma.messMonth.findMany({
       where: { messId, status: "CLOSED", mealRate: { not: null } },
       orderBy: [{ year: "desc" }, { month: "desc" }],
@@ -259,91 +257,25 @@ async function loadReport(messId: string, myMembershipId: string) {
     }),
   ]);
 
-  const monthId = messMonth?.id;
-  const [mealGroups, depGroups, marketAgg, utilAgg, prevSummaries, members] = await Promise.all([
-    maybe(monthId, () =>
-      prisma.meal.groupBy({
-        by: ["membershipId"],
-        where: { messId, monthId, status: counted },
-        _sum: { breakfast: true, lunch: true, dinner: true, guestBreakfast: true, guestLunch: true, guestDinner: true },
-      })
-    ),
-    maybe(monthId, () =>
-      prisma.deposit.groupBy({ by: ["membershipId"], where: { messId, monthId, status: counted }, _sum: { amount: true } })
-    ),
-    monthId ? prisma.marketEntry.aggregate({ where: { messId, monthId, status: counted }, _sum: { amount: true } }) : Promise.resolve(null),
-    monthId ? prisma.utilityBill.aggregate({ where: { messId, monthId, status: counted }, _sum: { amount: true } }) : Promise.resolve(null),
-    maybe(prevMonth && prevMonth.status === "CLOSED", () =>
-      prisma.memberMonthSummary.findMany({ where: { monthId: prevMonth!.id } })
-    ),
-    prisma.membership.findMany({
-      where: {
-        messId,
-        OR: [
-          { status: "ACTIVE" },
-          ...(monthId ? [{ meals: { some: { monthId } } }, { deposits: { some: { monthId } } }] : []),
-        ],
-      },
-      include: { user: { select: { name: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
-
-  const mealsBy = new Map<string, number>();
-  for (const g of mealGroups) {
-    const s = g._sum;
-    mealsBy.set(
-      g.membershipId,
-      num(s.breakfast) + num(s.lunch) + num(s.dinner) + num(s.guestBreakfast) + num(s.guestLunch) + num(s.guestDinner)
-    );
-  }
-  const depositBy = new Map(depGroups.map((g) => [g.membershipId, num(g._sum.amount)]));
-  const carryBy = new Map(prevSummaries.map((s) => [s.membershipId, Number(s.balance)]));
-
-  const market = num(marketAgg?._sum.amount);
-  const utility = num(utilAgg?._sum.amount);
-  const totalMeals = [...mealsBy.values()].reduce((s, v) => s + v, 0);
-  const rate = totalMeals > 0 ? market / totalMeals : 0;
-  const utilityShare = activeCount > 0 ? utility / activeCount : 0;
-
-  const rows = members.map((m) => {
-    const isActive = m.status === "ACTIVE";
-    const meals = mealsBy.get(m.id) ?? 0;
-    const mealCost = meals * rate;
-    const util = isActive ? utilityShare : 0;
-    const deposit = depositBy.get(m.id) ?? 0;
-    const carry = carryBy.get(m.id) ?? 0;
-    return {
-      id: m.id,
-      name: m.user.name,
-      isMe: m.id === myMembershipId,
-      isActive,
-      meals,
-      mealCost,
-      utility: util,
-      deposit,
-      carry,
-      balance: carry + deposit - mealCost - util,
-    };
-  });
-
-  const totalDeposit = rows.reduce((s, r) => s + r.deposit, 0);
-  const totalCarry = rows.reduce((s, r) => s + r.carry, 0);
-  const missBalance = totalDeposit + totalCarry - market - utility;
+  const r = await computeMonthReport(messId, year, month, messMonth?.id ?? null);
+  const rows = r.rows.map((x) => ({ ...x, isMe: x.id === myMembershipId }));
 
   let prevNote = "";
-  if (prevMonth && prevMonth.status !== "CLOSED") {
-    prevNote = "গত মাসের হিসাব এখনও বন্ধ করা হয়নি, তাই তার ব্যালেন্স এখানে ধরা হয়নি।";
+  if (r.carryInfo.earlierOpen) {
+    const e = r.carryInfo.earlierOpen;
+    prevNote = `আগের মাস (${monthLabel(e.year, e.month)})-এর হিসাব এখনও বন্ধ করা হয়নি, তাই তার ব্যালেন্স এখানে ধরা হয়নি।`;
   }
 
   const trend = [...trendMonths]
     .reverse()
     .map((t) => ({ label: monthShort.format(new Date(Date.UTC(t.year, t.month - 1, 1))), rate: Number(t.mealRate), current: false }));
-  if (rate > 0) trend.push({ label: monthShort.format(new Date(Date.UTC(year, month - 1, 1))), rate, current: true });
+  if (r.rate > 0) trend.push({ label: monthShort.format(new Date(Date.UTC(year, month - 1, 1))), rate: r.rate, current: true });
   const trendMax = Math.max(1, ...trend.map((t) => t.rate));
 
   return {
-    year, month, activeCount, market, utility, utilityShare, totalMeals, rate,
-    totalDeposit, totalCarry, missBalance, rows, prevNote, trend, trendMax,
+    year, month,
+    activeCount: r.activeCount, market: r.market, utility: r.utility, utilityShare: r.utilityShare,
+    totalMeals: r.totalMeals, rate: r.rate, totalDeposit: r.totalDeposit, totalCarry: r.totalCarry,
+    missBalance: r.missBalance, rows, prevNote, trend, trendMax,
   };
 }

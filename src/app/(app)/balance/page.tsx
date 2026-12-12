@@ -9,6 +9,7 @@ import {
 } from "@/lib/dates";
 import { COUNTED_STATUSES } from "@/lib/meals";
 import { money, signedMoney } from "@/lib/money";
+import { loadCarry } from "@/lib/month-report";
 import AddDepositButton from "@/components/balance/AddDepositButton";
 import DepositRowActions from "@/components/balance/DepositRowActions";
 import ReportIssueButton from "@/components/issues/ReportIssueButton";
@@ -36,19 +37,22 @@ export default async function BalancePage({
   const nextYm = shiftMonth(year, month, 1);
   const canGoNext = !isFutureMonth(nextYm.year, nextYm.month, today);
 
-  const [messMonth, prevMonth] = await Promise.all([
+  const [messMonth, carryInfo] = await Promise.all([
     prisma.messMonth.findUnique({ where: { messId_year_month: { messId, year, month } } }),
-    prisma.messMonth.findUnique({
-      where: { messId_year_month: { messId, year: prevYm.year, month: prevYm.month } },
-    }),
+    loadCarry(messId, year, month),
   ]);
   const closed = messMonth?.status === "CLOSED";
 
-  const [members, deposits, prevSummaries, closedSummaries] = await Promise.all([
+  const [members, deposits, closedSummaries] = await Promise.all([
     prisma.membership.findMany({
       where: {
         messId,
-        OR: [{ status: "ACTIVE" }, ...(messMonth ? [{ deposits: { some: { monthId: messMonth.id } } }] : [])],
+        OR: [
+          { status: "ACTIVE" },
+          ...(messMonth ? [{ deposits: { some: { monthId: messMonth.id } } }] : []),
+          // আগের মাসের বাকি/অগ্রিম থাকা সদস্য (সরানো হলেও) দেখানো হয়
+          ...[...carryInfo.map.entries()].filter(([, b]) => Math.abs(b) >= 0.01).map(([id]) => ({ id })),
+        ],
       },
       include: { user: { select: { name: true } } },
       orderBy: { createdAt: "asc" },
@@ -59,7 +63,6 @@ export default async function BalancePage({
           orderBy: [{ date: "desc" }, { createdAt: "desc" }],
         })
       : Promise.resolve([]),
-    prevMonth ? prisma.memberMonthSummary.findMany({ where: { monthId: prevMonth.id } }) : Promise.resolve([]),
     closed && messMonth ? prisma.memberMonthSummary.findMany({ where: { monthId: messMonth.id } }) : Promise.resolve([]),
   ]);
 
@@ -71,7 +74,7 @@ export default async function BalancePage({
     totalDeposit += a;
     depositByMember.set(d.membershipId, (depositByMember.get(d.membershipId) ?? 0) + a);
   }
-  const carryByMember = new Map(prevSummaries.map((s) => [s.membershipId, Number(s.balance)]));
+  const carryByMember = carryInfo.map;
   const finalByMember = new Map(closedSummaries.map((s) => [s.membershipId, Number(s.balance)]));
   const totalCarry = members.reduce((s, m) => s + (carryByMember.get(m.id) ?? 0), 0);
   const myDeposit = depositByMember.get(membership.id) ?? 0;
