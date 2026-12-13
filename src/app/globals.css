@@ -29,3 +29,30 @@ section[id] {
     cursor: not-allowed;
   }
 }
+
+/* Meal rate chart-এর bar নিচ থেকে বেড়ে ওঠার অ্যানিমেশন */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}

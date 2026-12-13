@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { writeAudit } from "@/lib/audit";
 import { loadActiveMembership, requireSession } from "@/lib/tenant";
+import { subscriptionBlock } from "@/lib/subscription";
 import { canEdit, isAdmin } from "@/lib/permissions";
 import { dhakaToday, isFutureMonth, parseDateStr, toUtcDate } from "@/lib/dates";
 import { MEAL_KEYS, mealTotal, toMealValues, type MealValues } from "@/lib/meals";
@@ -22,6 +23,8 @@ async function editorContext() {
   const membership = await loadActiveMembership(session.user.id);
   if (!membership) return { error: "কোনো সক্রিয় mess নেই" as const };
   if (!canEdit(membership.role)) return { error: "এন্ট্রি দেওয়ার অনুমতি আপনার নেই" as const };
+  const blocked = await subscriptionBlock(membership.messId);
+  if (blocked) return { error: blocked };
   return { session, membership };
 }
 

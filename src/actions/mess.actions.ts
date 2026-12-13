@@ -8,6 +8,8 @@ import { writeAudit } from "@/lib/audit";
 import { uniqueInviteCode } from "@/lib/invite-code";
 import { ACTIVE_MESS_COOKIE, getAdminMembership, requireSession } from "@/lib/tenant";
 import { createMessSchema } from "@/validations/mess.schema";
+import { CouponError, normalizeCode, redeemCoupon } from "@/lib/coupon";
+import { addMonths } from "@/lib/subscription";
 
 export type MessFormState = {
   error?: string;
@@ -24,6 +26,9 @@ async function setActiveCookie(messId: string) {
   });
 }
 
+const PAYMENT_SOON =
+  "অনলাইন পেমেন্ট (SSLCommerz) এখনও চালু হয়নি। এখন Super Admin-এর দেওয়া coupon code দিয়ে ৩ মাস ফ্রি subscription নিয়ে mess তৈরি করতে পারেন।";
+
 export async function createMessAction(
   _prev: MessFormState,
   formData: FormData
@@ -32,9 +37,11 @@ export async function createMessAction(
   const raw = {
     name: String(formData.get("name") ?? ""),
     address: String(formData.get("address") ?? ""),
+    plan: String(formData.get("plan") ?? "COUPON"),
+    couponCode: String(formData.get("couponCode") ?? ""),
   };
 
-  const parsed = createMessSchema.safeParse(raw);
+  const parsed = createMessSchema.safeParse({ name: raw.name, address: raw.address });
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {
@@ -42,6 +49,14 @@ export async function createMessAction(
       (fieldErrors[key] ??= []).push(issue.message);
     }
     return { fieldErrors, values: raw };
+  }
+
+  // mess তৈরির শর্ত: সচল subscription। এখন শুধু coupon-এর পথ চালু; Super Admin বিনামূল্যে পারেন।
+  const isSuper = session.user.globalRole === "SUPER_ADMIN";
+  const code = normalizeCode(raw.couponCode);
+  if (!isSuper) {
+    if (raw.plan === "MONTHLY" || raw.plan === "YEARLY") return { error: PAYMENT_SOON, values: raw };
+    if (!code) return { fieldErrors: { couponCode: ["Coupon code দিন"] }, values: raw };
   }
 
   const { name } = parsed.data;
@@ -54,18 +69,24 @@ export async function createMessAction(
     const mess = await prisma.$transaction(async (tx) => {
       const created = await tx.mess.create({ data: { name, address, inviteCode } });
       await tx.membership.create({
-        data: {
-          userId: session.user.id,
-          messId: created.id,
-          role: "ADMIN",
-          status: "ACTIVE",
-          joinedAt: now,
-        },
+        data: { userId: session.user.id, messId: created.id, role: "ADMIN", status: "ACTIVE", joinedAt: now },
       });
       // প্রথম মাস OPEN অবস্থায় তৈরি, যেন sheet-এ এন্ট্রি দেওয়া যায়
       await tx.messMonth.create({
         data: { messId: created.id, year: now.getFullYear(), month: now.getMonth() + 1 },
       });
+
+      let endsAt: Date | null = null;
+      let subNote = "Super Admin: সীমাহীন ফ্রি";
+      if (code) {
+        const c = await redeemCoupon(tx, { code, userId: session.user.id, messId: created.id });
+        endsAt = addMonths(now, c.freeMonths);
+        subNote = `Coupon ${c.code} (${c.freeMonths} মাস ফ্রি)`;
+      }
+      await tx.subscription.create({
+        data: { messId: created.id, plan: "FREE", status: "ACTIVE", startsAt: now, endsAt, note: subNote },
+      });
+
       await writeAudit(tx, {
         messId: created.id,
         userId: session.user.id,
@@ -74,10 +95,18 @@ export async function createMessAction(
         entityId: created.id,
         after: { name },
       });
+      await writeAudit(tx, {
+        messId: created.id,
+        userId: session.user.id,
+        action: "SUBSCRIPTION_CHANGE",
+        entityType: "Subscription",
+        after: { plan: "FREE", status: "ACTIVE", note: subNote },
+      });
       return created;
     });
     messId = mess.id;
-  } catch {
+  } catch (e) {
+    if (e instanceof CouponError) return { fieldErrors: { couponCode: [e.message] }, values: raw };
     return { error: "Mess তৈরি করা যায়নি, আবার চেষ্টা করুন", values: raw };
   }
 

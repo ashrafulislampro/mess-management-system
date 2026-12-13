@@ -13,7 +13,7 @@
  * আবার চালালে শুধু ডেমো mess মুছে নতুন করে তৈরি হয়; অন্য কোনো mess-এর ডেটা ছোঁয়া হয় না।
  */
 
-import { MembershipStatus, MessRole, PrismaClient } from "@prisma/client";
+import { PrismaClient, MessRole, MembershipStatus } from "@prisma/client";
 import { hash } from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -27,7 +27,6 @@ const DEMO_INVITE_CODE = "DEMO2026";
 
 // ---------- ছোট helper ----------
 // একই seed থেকে সবসময় একই ডেমো ডেটা তৈরির জন্য pseudo-random
-
 function makeRng(seed: number) {
   return () => {
     seed |= 0;
@@ -69,55 +68,17 @@ type MemberSeed = {
 };
 
 const DEMO_MEMBERS: MemberSeed[] = [
-  {
-    name: "Rafi Ahmed",
-    email: "rafi@mess.local",
-    phone: "01711000001",
-    role: MessRole.EDITOR,
-    status: MembershipStatus.ACTIVE,
-  },
-  {
-    name: "Tanvir Hossain",
-    email: "tanvir@mess.local",
-    phone: "01711000002",
-    role: MessRole.COMMENTOR,
-    status: MembershipStatus.ACTIVE,
-  },
-  {
-    name: "Sakib Khan",
-    email: "sakib@mess.local",
-    phone: "01711000003",
-    role: MessRole.VIEWER,
-    status: MembershipStatus.ACTIVE,
-  },
-  {
-    name: "Hasan Mahmud",
-    email: "hasan@mess.local",
-    phone: "01711000004",
-    role: MessRole.VIEWER,
-    status: MembershipStatus.ACTIVE,
-  },
-  {
-    name: "Imran Chowdhury",
-    email: "imran@mess.local",
-    phone: "01711000005",
-    role: MessRole.VIEWER,
-    status: MembershipStatus.ACTIVE,
-  },
+  { name: "Rafi Ahmed", email: "rafi@mess.local", phone: "01711000001", role: MessRole.EDITOR, status: MembershipStatus.ACTIVE },
+  { name: "Tanvir Hossain", email: "tanvir@mess.local", phone: "01711000002", role: MessRole.COMMENTOR, status: MembershipStatus.ACTIVE },
+  { name: "Sakib Khan", email: "sakib@mess.local", phone: "01711000003", role: MessRole.VIEWER, status: MembershipStatus.ACTIVE },
+  { name: "Hasan Mahmud", email: "hasan@mess.local", phone: "01711000004", role: MessRole.VIEWER, status: MembershipStatus.ACTIVE },
+  { name: "Imran Chowdhury", email: "imran@mess.local", phone: "01711000005", role: MessRole.VIEWER, status: MembershipStatus.ACTIVE },
   // join request দিয়েছে, এখনও approve হয়নি
-  {
-    name: "Nayeem Uddin",
-    email: "nayeem@mess.local",
-    phone: "01711000006",
-    role: MessRole.VIEWER,
-    status: MembershipStatus.PENDING,
-  },
+  { name: "Nayeem Uddin", email: "nayeem@mess.local", phone: "01711000006", role: MessRole.VIEWER, status: MembershipStatus.PENDING },
 ];
 
 async function cleanupDemoMess() {
-  const old = await prisma.mess.findUnique({
-    where: { inviteCode: DEMO_INVITE_CODE },
-  });
+  const old = await prisma.mess.findUnique({ where: { inviteCode: DEMO_INVITE_CODE } });
   if (!old) return;
   const messId = old.id;
   // foreign key-র ক্রম মেনে মুছতে হয়
@@ -149,6 +110,13 @@ async function main() {
       passwordHash: await hash(ADMIN_PASSWORD, 10),
       globalRole: "SUPER_ADMIN",
     },
+  });
+
+  // ডেমো coupon: ৩ মাস ফ্রি subscription (mess তৈরির সময় ব্যবহার করা যায়)
+  await prisma.coupon.upsert({
+    where: { code: "WELCOME3" },
+    update: {},
+    create: { code: "WELCOME3", freeMonths: 3, maxUses: 100, note: "Demo coupon", createdById: adminUser.id },
   });
 
   // ---------- 2. পুরোনো ডেমো mess মুছে নতুন তৈরি ----------
@@ -186,20 +154,8 @@ async function main() {
     },
   });
 
-  const memberships: {
-    id: string;
-    userId: string;
-    name: string;
-    role: MessRole;
-    status: MembershipStatus;
-  }[] = [
-    {
-      id: adminMembership.id,
-      userId: adminUser.id,
-      name: ADMIN_NAME,
-      role: MessRole.ADMIN,
-      status: MembershipStatus.ACTIVE,
-    },
+  const memberships: { id: string; userId: string; name: string; role: MessRole; status: MembershipStatus }[] = [
+    { id: adminMembership.id, userId: adminUser.id, name: ADMIN_NAME, role: MessRole.ADMIN, status: MembershipStatus.ACTIVE },
   ];
 
   for (const m of DEMO_MEMBERS) {
@@ -222,18 +178,10 @@ async function main() {
         joinedAt: m.status === MembershipStatus.ACTIVE ? new Date() : null,
       },
     });
-    memberships.push({
-      id: ms.id,
-      userId: user.id,
-      name: m.name,
-      role: m.role,
-      status: m.status,
-    });
+    memberships.push({ id: ms.id, userId: user.id, name: m.name, role: m.role, status: m.status });
   }
 
-  const active = memberships.filter(
-    (m) => m.status === MembershipStatus.ACTIVE,
-  );
+  const active = memberships.filter((m) => m.status === MembershipStatus.ACTIVE);
   const editor = memberships.find((m) => m.role === MessRole.EDITOR)!;
   const memberCount = active.length;
 
@@ -242,11 +190,7 @@ async function main() {
   const monthsToCreate: { year: number; month: number; closed: boolean }[] = [];
   for (let offset = 3; offset >= 0; offset--) {
     const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
-    monthsToCreate.push({
-      year: d.getFullYear(),
-      month: d.getMonth() + 1,
-      closed: offset > 0,
-    });
+    monthsToCreate.push({ year: d.getFullYear(), month: d.getMonth() + 1, closed: offset > 0 });
   }
 
   // আগের মাসের balance (carry forward)
@@ -274,13 +218,7 @@ async function main() {
         const guestBreakfast = chance(0.02) ? 1 : 0;
         const guestLunch = chance(0.05) ? 1 : 0;
         const guestDinner = chance(0.05) ? 1 : 0;
-        const total =
-          breakfast +
-          lunch +
-          dinner +
-          guestBreakfast +
-          guestLunch +
-          guestDinner;
+        const total = breakfast + lunch + dinner + guestBreakfast + guestLunch + guestDinner;
         if (total === 0) continue; // ঐদিন সব meal off
         memberMeals[m.id] += total;
         mealRows.push({
@@ -451,21 +389,8 @@ async function main() {
 
   await prisma.auditLog.createMany({
     data: [
-      {
-        messId: mess.id,
-        userId: adminUser.id,
-        action: "CREATE",
-        entityType: "Mess",
-        entityId: mess.id,
-        after: { name: mess.name },
-      },
-      {
-        messId: mess.id,
-        userId: adminUser.id,
-        action: "SUBSCRIPTION_CHANGE",
-        entityType: "Subscription",
-        after: { plan: "FREE", status: "ACTIVE" },
-      },
+      { messId: mess.id, userId: adminUser.id, action: "CREATE", entityType: "Mess", entityId: mess.id, after: { name: mess.name } },
+      { messId: mess.id, userId: adminUser.id, action: "SUBSCRIPTION_CHANGE", entityType: "Subscription", after: { plan: "FREE", status: "ACTIVE" } },
     ],
   });
 
@@ -474,12 +399,7 @@ async function main() {
   console.log("Super Admin লগইন:");
   console.log(`  Email   : ${ADMIN_EMAIL}`);
   console.log(`  Password: ${ADMIN_PASSWORD}`);
-  console.log(
-    "\nDemo mess (invite code: " +
-      DEMO_INVITE_CODE +
-      ") — সব ডেমো member-এর password: " +
-      DEMO_PASSWORD,
-  );
+  console.log("\nDemo mess (invite code: " + DEMO_INVITE_CODE + ") — সব ডেমো member-এর password: " + DEMO_PASSWORD);
   for (const m of DEMO_MEMBERS) {
     console.log(`  ${m.role.padEnd(9)} ${m.status.padEnd(7)} ${m.email}`);
   }

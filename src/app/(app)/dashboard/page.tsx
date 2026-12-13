@@ -5,6 +5,7 @@ import { setActiveMessAction } from "@/actions/mess.actions";
 import { dhakaToday, monthLabel } from "@/lib/dates";
 import { fmt } from "@/lib/meals";
 import { computeMonthReport } from "@/lib/month-report";
+import MealRateChart from "@/components/dashboard/MealRateChart";
 import { money, signedMoney } from "@/lib/money";
 
 export const metadata = { title: "Dashboard" };
@@ -175,24 +176,7 @@ export default async function DashboardPage() {
           </section>
 
           {/* Meal rate-এর ধারা */}
-          {report.trend.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h2 className="font-semibold">Meal rate-এর ধারা</h2>
-              <div className="mt-4 flex h-40 items-end gap-3">
-                {report.trend.map((t) => (
-                  <div key={t.label} className="flex flex-1 flex-col items-center justify-end gap-1">
-                    <span className="text-xs font-medium text-slate-700">{money(Math.round(t.rate))}</span>
-                    <div
-                      className={`w-full max-w-14 rounded-t-md ${t.current ? "bg-emerald-300" : "bg-emerald-600"}`}
-                      style={{ height: `${Math.max(6, (t.rate / report!.trendMax) * 100)}%` }}
-                    />
-                    <span className="text-xs text-slate-500">{t.label}{t.current ? "*" : ""}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-slate-500">* চলতি মাসের আনুমানিক rate; আগের মাসগুলো চূড়ান্ত।</p>
-            </section>
-          )}
+          <MealRateChart trend={report.trend} />
         </>
       )}
 

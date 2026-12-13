@@ -31,8 +31,9 @@ export default function Creator() {
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">নির্মাতার পরিচয়</p>
           <h2 className="mt-1 text-3xl font-bold">{c.name}</h2>
+
           <p className="mt-1 text-slate-600">
-            {c.role} · <span className="font-medium">{c.brand}</span>
+            {c.role} . <span className="font-medium">{c.brand}</span>
           </p>
 
           <div className="mt-5 space-y-3 text-slate-700">
@@ -45,7 +46,7 @@ export default function Creator() {
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2">
-            {["Software Engineer", "Competitive Programming", "Solutions for people"].map((t) => (
+            {["Software Engineer", "Competitive Programmer", "Solutions for people"].map((t) => (
               <span key={t} className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
                 {t}
               </span>

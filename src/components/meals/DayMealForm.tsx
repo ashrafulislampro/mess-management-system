@@ -1,9 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { deleteMealAction, saveDayMealsAction } from "@/actions/meal.actions";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { GUEST_OPTIONS, OWN_OPTIONS, fmt, mealTotal, type MealValues } from "@/lib/meals";
+import {
+  GUEST_OPTIONS,
+  OWN_OPTIONS,
+  fmt,
+  mealTotal,
+  type MealValues,
+} from "@/lib/meals";
+import { useState, useTransition } from "react";
 
 export type DayMember = {
   membershipId: string;
@@ -14,7 +20,12 @@ export type DayMember = {
 };
 
 const ZERO: MealValues = {
-  breakfast: 0, lunch: 0, dinner: 0, guestBreakfast: 0, guestLunch: 0, guestDinner: 0,
+  breakfast: 0,
+  lunch: 0,
+  dinner: 0,
+  guestBreakfast: 0,
+  guestLunch: 0,
+  guestDinner: 0,
 };
 
 const BN = "০১২৩৪৫৬৭৮৯";
@@ -33,11 +44,21 @@ const PRESETS: [number, number, number, string][] = [
 ];
 
 function Select({
-  value, options, disabled, onChange, label,
+  value,
+  options,
+  disabled,
+  onChange,
+  label,
 }: {
-  value: number; options: number[]; disabled?: boolean; label: string; onChange: (v: number) => void;
+  value: number;
+  options: number[];
+  disabled?: boolean;
+  label: string;
+  onChange: (v: number) => void;
 }) {
-  const opts = options.includes(value) ? options : [...options, value].sort((a, b) => a - b);
+  const opts = options.includes(value)
+    ? options
+    : [...options, value].sort((a, b) => a - b);
   return (
     <label className="flex flex-col text-[11px] text-slate-500">
       {label}
@@ -48,7 +69,9 @@ function Select({
         className="mt-0.5 rounded-md border border-slate-300 bg-white px-1.5 py-1.5 text-sm text-slate-900 disabled:bg-slate-100"
       >
         {opts.map((o) => (
-          <option key={o} value={o}>{fmt(o)}</option>
+          <option key={o} value={o}>
+            {fmt(o)}
+          </option>
         ))}
       </select>
     </label>
@@ -56,14 +79,23 @@ function Select({
 }
 
 export default function DayMealForm({
-  date, dateLabel, members, isAdmin,
+  date,
+  dateLabel,
+  members,
+  isAdmin,
 }: {
-  date: string; dateLabel: string; members: DayMember[]; isAdmin: boolean;
+  date: string;
+  dateLabel: string;
+  members: DayMember[];
+  isAdmin: boolean;
 }) {
   const [rows, setRows] = useState<Record<string, MealValues>>(
-    Object.fromEntries(members.map((m) => [m.membershipId, m.values]))
+    Object.fromEntries(members.map((m) => [m.membershipId, m.values])),
   );
-  const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
   const [target, setTarget] = useState<DayMember | null>(null);
 
@@ -78,7 +110,12 @@ export default function DayMealForm({
       const next = { ...r };
       for (const m of members) {
         if (m.status === "PENDING_DELETE") continue;
-        next[m.membershipId] = { ...next[m.membershipId], breakfast: b, lunch: l, dinner: d };
+        next[m.membershipId] = {
+          ...next[m.membershipId],
+          breakfast: b,
+          lunch: l,
+          dinner: d,
+        };
       }
       return next;
     });
@@ -92,16 +129,23 @@ export default function DayMealForm({
         date,
         rows: members
           .filter((m) => m.status !== "PENDING_DELETE")
-          .map((m) => ({ membershipId: m.membershipId, ...rows[m.membershipId] })),
+          .map((m) => ({
+            membershipId: m.membershipId,
+            ...rows[m.membershipId],
+          })),
       };
       const res = await saveDayMealsAction(payload);
       if (res.error) {
         setMessage({ type: "err", text: res.error });
         return;
       }
-      const parts = [`নতুন ${res.created ?? 0}টি`, `আপডেট ${res.updated ?? 0}টি`];
+      const parts = [
+        `নতুন ${res.created ?? 0}টি`,
+        `আপডেট ${res.updated ?? 0}টি`,
+      ];
       let text = `সংরক্ষণ হয়েছে (${parts.join(", ")})`;
-      if (res.skipped?.length) text += `। ডিলিট-অনুরোধ অপেক্ষমাণ থাকায় বাদ: ${res.skipped.join(", ")}`;
+      if (res.skipped?.length)
+        text += `। ডিলিট-অনুরোধ অপেক্ষমাণ থাকায় বাদ: ${res.skipped.join(", ")}`;
       setMessage({ type: "ok", text });
     });
   }
@@ -117,7 +161,10 @@ export default function DayMealForm({
         return;
       }
       if (res.requested) {
-        setMessage({ type: "ok", text: "ডিলিটের অনুরোধ Admin-এর কাছে পাঠানো হয়েছে" });
+        setMessage({
+          type: "ok",
+          text: "ডিলিটের অনুরোধ Admin-এর কাছে পাঠানো হয়েছে",
+        });
       } else {
         setRows((r) => ({ ...r, [m.membershipId]: ZERO }));
         setMessage({ type: "ok", text: "এন্ট্রি ডিলিট হয়েছে" });
@@ -171,7 +218,9 @@ export default function DayMealForm({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium">
                   {m.name}
-                  <span className="ml-2 text-xs font-normal text-slate-500">মোট {fmt(mealTotal(v))}</span>
+                  <span className="ml-2 text-xs font-normal text-slate-500">
+                    মোট {fmt(mealTotal(v))}
+                  </span>
                 </p>
                 {locked ? (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
@@ -189,12 +238,48 @@ export default function DayMealForm({
                 ) : null}
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                <Select label="Breakfast" value={v.breakfast} options={OWN_OPTIONS} disabled={locked} onChange={(x) => set(m.membershipId, "breakfast", x)} />
-                <Select label="Lunch" value={v.lunch} options={OWN_OPTIONS} disabled={locked} onChange={(x) => set(m.membershipId, "lunch", x)} />
-                <Select label="Dinner" value={v.dinner} options={OWN_OPTIONS} disabled={locked} onChange={(x) => set(m.membershipId, "dinner", x)} />
-                <Select label="Guest B" value={v.guestBreakfast} options={GUEST_OPTIONS} disabled={locked} onChange={(x) => set(m.membershipId, "guestBreakfast", x)} />
-                <Select label="Guest L" value={v.guestLunch} options={GUEST_OPTIONS} disabled={locked} onChange={(x) => set(m.membershipId, "guestLunch", x)} />
-                <Select label="Guest D" value={v.guestDinner} options={GUEST_OPTIONS} disabled={locked} onChange={(x) => set(m.membershipId, "guestDinner", x)} />
+                <Select
+                  label="Breakfast"
+                  value={v.breakfast}
+                  options={OWN_OPTIONS}
+                  disabled={locked}
+                  onChange={(x) => set(m.membershipId, "breakfast", x)}
+                />
+                <Select
+                  label="Lunch"
+                  value={v.lunch}
+                  options={OWN_OPTIONS}
+                  disabled={locked}
+                  onChange={(x) => set(m.membershipId, "lunch", x)}
+                />
+                <Select
+                  label="Dinner"
+                  value={v.dinner}
+                  options={OWN_OPTIONS}
+                  disabled={locked}
+                  onChange={(x) => set(m.membershipId, "dinner", x)}
+                />
+                <Select
+                  label="Guest B"
+                  value={v.guestBreakfast}
+                  options={GUEST_OPTIONS}
+                  disabled={locked}
+                  onChange={(x) => set(m.membershipId, "guestBreakfast", x)}
+                />
+                <Select
+                  label="Guest L"
+                  value={v.guestLunch}
+                  options={GUEST_OPTIONS}
+                  disabled={locked}
+                  onChange={(x) => set(m.membershipId, "guestLunch", x)}
+                />
+                <Select
+                  label="Guest D"
+                  value={v.guestDinner}
+                  options={GUEST_OPTIONS}
+                  disabled={locked}
+                  onChange={(x) => set(m.membershipId, "guestDinner", x)}
+                />
               </div>
             </li>
           );
@@ -211,7 +296,11 @@ export default function DayMealForm({
           {pending ? "অপেক্ষা করুন..." : "Save day"}
         </button>
         {message && (
-          <p className={`text-sm ${message.type === "ok" ? "text-emerald-700" : "text-red-600"}`}>{message.text}</p>
+          <p
+            className={`text-sm ${message.type === "ok" ? "text-emerald-700" : "text-red-600"}`}
+          >
+            {message.text}
+          </p>
         )}
       </div>
       <ConfirmDialog

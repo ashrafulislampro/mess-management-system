@@ -2,12 +2,14 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { siteConfig } from "@/lib/site-config";
 import { canComment, canEdit, isAdmin } from "@/lib/permissions";
-import SignOutButton from "@/components/auth/SignOutButton";
 import { getActiveMembership, requireSession } from "@/lib/tenant";
+import { getSubscriptionState } from "@/lib/subscription";
+import AppShell, { type NavItem } from "@/components/layout/AppShell";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   const active = await getActiveMembership(session.user.id);
+  const isSuper = session.user.globalRole === "SUPER_ADMIN";
 
   let pendingApprovals = 0;
   if (active && isAdmin(active.role)) {
@@ -22,45 +24,60 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     openIssues = await prisma.issue.count({ where: { messId: active.messId, status: "OPEN" } });
   }
 
-  const links: { href: string; label: string }[] = [{ href: "/dashboard", label: "Dashboard" }];
+  const sub = active ? await getSubscriptionState(active.messId) : null;
+  const subIssue =
+    sub && sub.state !== "ACTIVE"
+      ? {
+          cls: "bg-red-600",
+          text: sub.state === "EXPIRED" ? "Subscription-এর মেয়াদ শেষ।" : sub.state === "INACTIVE" ? "Subscription নিষ্ক্রিয়।" : "এই mess-এর কোনো subscription নেই।",
+        }
+      : sub && sub.daysLeft !== null && sub.daysLeft <= 7
+      ? { cls: "bg-amber-500", text: `Subscription-এর মেয়াদ আর ${sub.daysLeft} দিন বাকি।` }
+      : null;
+
+  const items: NavItem[] = [{ href: "/dashboard", label: "Dashboard", icon: "home" }];
   if (active) {
-    links.push({ href: "/meals", label: "Meals" });
-    links.push({ href: "/balance", label: "Balance" });
-    links.push({ href: "/market", label: "Market" });
-    links.push({ href: "/utilities", label: "Utilities" });
-    if (canComment(active.role)) {
-      links.push({ href: "/issues", label: openIssues > 0 ? `Issues (${openIssues})` : "Issues" });
-    }
+    items.push(
+      { href: "/meals", label: "Meal Sheet", icon: "meal" },
+      { href: "/balance", label: "Balance Sheet", icon: "wallet" },
+      { href: "/market", label: "Market Value Sheet", icon: "cart" },
+      { href: "/utilities", label: "Utility Bill Sheet", icon: "bolt" }
+    );
+    if (canComment(active.role)) items.push({ href: "/issues", label: "Issues", icon: "alert", badge: openIssues });
     if (isAdmin(active.role)) {
-      links.push({ href: "/approvals", label: pendingApprovals > 0 ? `Approvals (${pendingApprovals})` : "Approvals" });
-      links.push({ href: "/month-close", label: "Month close" });
+      items.push(
+        { href: "/approvals", label: "Approvals", icon: "check", badge: pendingApprovals },
+        { href: "/month-close", label: "Month Close", icon: "lock" },
+        { href: "/subscription", label: "Subscription", icon: "card" }
+      );
     }
-    links.push({ href: "/members", label: "Members" });
+    items.push({ href: "/members", label: "Members", icon: "users" });
   }
-  links.push({ href: "/join-mess", label: "Join / Create" });
+  items.push({ href: "/join-mess", label: "Join / Create", icon: "plus" });
+  if (isSuper) {
+    items.push(
+      { href: "/admin/messes", label: "Admin : Messes", icon: "shield" },
+      { href: "/admin/coupons", label: "Admin : Coupons", icon: "ticket" }
+    );
+  }
+
+  const banner = subIssue ? (
+    <div className={`${subIssue.cls} px-4 py-2 text-center text-sm font-medium text-white`}>
+      {subIssue.text} {sub && sub.state !== "ACTIVE" ? "এখন শুধু দেখা যাবে, এন্ট্রি বদলানো যাবে না। " : ""}
+      <Link href="/subscription" className="underline">Subscription দেখুন →</Link>
+    </div>
+  ) : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <Link href="/dashboard" className="flex items-center gap-2 font-bold">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">M</span>
-            {siteConfig.name}
-          </Link>
-          <nav className="order-3 flex w-full gap-4 overflow-x-auto text-sm font-medium text-slate-600 sm:order-none sm:w-auto">
-            {links.map((l) => (
-              <Link key={l.href} href={l.href} className="whitespace-nowrap hover:text-emerald-700">
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-600 sm:block">{session.user.name}</span>
-            <SignOutButton />
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
-    </div>
+    <AppShell
+      items={items}
+      brand={siteConfig.name}
+      userName={session.user.name ?? "User"}
+      messName={active?.mess.name ?? null}
+      role={active ? active.role : isSuper ? "SUPER ADMIN" : null}
+      banner={banner}
+    >
+      {children}
+    </AppShell>
   );
 }

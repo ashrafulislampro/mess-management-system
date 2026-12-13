@@ -8,7 +8,7 @@ export const siteConfig = {
   creator: {
     name: "আশ্রাফুল ইসলাম",
     nameEn: "Ashraful Islam",
-    brand: "Programmer Ashraful",
+    brand: "ThoughtTech",
     role: "Software Engineer",
     photo: "/images/ashraful.png",
     links: {
