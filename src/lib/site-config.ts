@@ -12,11 +12,11 @@ export const siteConfig = {
     role: "Software Engineer",
     photo: "/images/ashraful.png",
     links: {
-      github: "",
-      linkedin: "",
-      facebook: "",
-      codeforces: "",
-      email: "",
+      github: "https://github.com/ashrafulislampro",
+      codeforces: "https://codeforces.com/profile/ml.ashraful37",
+      Codechef: "https://www.codechef.com/users/mlashraful37",
+      facebook: "https://www.facebook.com/ashrafulislam1659",      
+      email: "ml.ashraful37@gmail.com",
     },
   },
 };
