@@ -28,6 +28,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export const metadata = { title: "Meal Sheet" };
+export const revalidate = 60;
 
 type Cell = {
   id: string;

@@ -14,6 +14,7 @@ import MarketRowActions from "@/components/market/MarketRowActions";
 import ReportIssueButton from "@/components/issues/ReportIssueButton";
 
 export const metadata = { title: "Market Sheet" };
+export const revalidate = 60;
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" });
 

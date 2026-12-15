@@ -1,29 +1,34 @@
-import { cache } from "react";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 
 export const ACTIVE_MESS_COOKIE = "activeMessId";
 
-export async function requireSession() {
+// রিকোয়েস্টের সময় একবারই সেশন ফেচ করা হয় (ক্যাশের মাধ্যমে)
+export const requireSession = cache(async () => {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
   return session;
-}
+});
 
 async function loadMyMemberships(userId: string) {
   return prisma.membership.findMany({
     where: { userId },
-    include: { mess: { select: { id: true, name: true, address: true, inviteCode: true } } },
+    include: {
+      mess: {
+        select: { id: true, name: true, address: true, inviteCode: true },
+      },
+    },
     orderBy: { createdAt: "asc" },
   });
 }
 
 // cookie-তে রাখা mess, না থাকলে প্রথম ACTIVE mess
 async function loadActiveMembership(userId: string) {
-  const all = await loadMyMemberships(userId);
+  const all = await getMyMemberships(userId);
   const active = all.filter((m) => m.status === "ACTIVE");
   const cookieId = (await cookies()).get(ACTIVE_MESS_COOKIE)?.value;
   return active.find((m) => m.messId === cookieId) ?? active[0] ?? null;

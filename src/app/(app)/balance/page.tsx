@@ -15,6 +15,7 @@ import DepositRowActions from "@/components/balance/DepositRowActions";
 import ReportIssueButton from "@/components/issues/ReportIssueButton";
 
 export const metadata = { title: "Balance Sheet" };
+export const revalidate = 60;
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 

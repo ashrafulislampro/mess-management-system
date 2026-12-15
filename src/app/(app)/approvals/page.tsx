@@ -8,6 +8,7 @@ import { money } from "@/lib/money";
 import ApprovalActions from "@/components/meals/ApprovalActions";
 
 export const metadata = { title: "Approvals" };
+export const revalidate = 60;
 
 export default async function ApprovalsPage() {
   const { membership } = await requireActiveMembership();

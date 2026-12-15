@@ -8,6 +8,7 @@ import { ISSUE_STATUS_LABEL, ISSUE_TYPE_BADGE, ISSUE_TYPE_LABEL } from "@/lib/is
 import ReportIssueButton from "@/components/issues/ReportIssueButton";
 
 export const metadata = { title: "Issues" };
+export const revalidate = 60;
 
 const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
 

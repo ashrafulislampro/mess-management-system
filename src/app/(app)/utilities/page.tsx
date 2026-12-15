@@ -11,6 +11,7 @@ import UtilityRowActions from "@/components/utilities/UtilityRowActions";
 import ReportIssueButton from "@/components/issues/ReportIssueButton";
 
 export const metadata = { title: "Utility Bills" };
+export const revalidate = 60;
 
 export default async function UtilitiesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { membership } = await requireActiveMembership();

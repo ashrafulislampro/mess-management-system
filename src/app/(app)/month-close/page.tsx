@@ -10,6 +10,7 @@ import { computeMonthReport } from "@/lib/month-report";
 import MonthCloseActions from "@/components/month/MonthCloseActions";
 
 export const metadata = { title: "Month closing" };
+export const revalidate = 60;
 
 const colorOf = (n: number) => (n < 0 ? "text-red-600" : n > 0 ? "text-emerald-700" : "text-slate-500");
 const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });

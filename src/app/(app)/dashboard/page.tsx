@@ -9,6 +9,7 @@ import MealRateChart from "@/components/dashboard/MealRateChart";
 import { money, signedMoney } from "@/lib/money";
 
 export const metadata = { title: "Dashboard" };
+export const revalidate = 60;
 
 const statusLabel: Record<string, { text: string; cls: string }> = {
   ACTIVE: { text: "সক্রিয়", cls: "bg-emerald-100 text-emerald-800" },
@@ -22,8 +23,10 @@ const colorOf = (n: number) => (n < 0 ? "text-red-600" : n > 0 ? "text-emerald-7
 
 export default async function DashboardPage() {
   const session = await requireSession();
-  const memberships = await getMyMemberships(session.user.id);
-  const active = await getActiveMembership(session.user.id);
+  const [memberships, active] = await Promise.all([
+    getMyMemberships(session.user.id),
+    getActiveMembership(session.user.id),
+  ]);
 
   // ---------- চলতি মাসের হিসাব ----------
   let report: Awaited<ReturnType<typeof loadReport>> | null = null;

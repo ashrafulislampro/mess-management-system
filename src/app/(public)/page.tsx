@@ -1,30 +1,20 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-import Hero from "@/components/landing/Hero";
-import Features from "@/components/landing/Features";
-import HowItWorks from "@/components/landing/HowItWorks";
-import Guidelines from "@/components/landing/Guidelines";
-import Creator from "@/components/landing/Creator";
-import Pricing from "@/components/landing/Pricing";
+import LandingContent from "@/components/landing/LandingContent";
 
-export default async function LandingPage() {
+async function SessionLanding() {
+  await connection();
   const session = await getServerSession(authOptions);
-  const isLoggedIn = !!session;
+  return <LandingContent isLoggedIn={!!session} />;
+}
 
+// স্থির পেজ সঙ্গে সঙ্গে দেখায় (লগআউট অবস্থার রূপে); সেশন জানার পর প্রয়োজনে Dashboard বাটন বসে যায়
+export default function LandingPage() {
   return (
-    <>
-      <Navbar isLoggedIn={isLoggedIn} />
-      <main>
-        <Hero isLoggedIn={isLoggedIn} />
-        <Features />
-        <HowItWorks />
-        <Guidelines />
-        <Creator />
-        <Pricing />
-      </main>
-      <Footer />
-    </>
+    <Suspense fallback={<LandingContent isLoggedIn={false} />}>
+      <SessionLanding />
+    </Suspense>
   );
 }

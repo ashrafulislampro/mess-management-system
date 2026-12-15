@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { siteConfig } from "@/lib/site-config";
@@ -5,26 +6,24 @@ import { canComment, canEdit, isAdmin } from "@/lib/permissions";
 import { getActiveMembership, requireSession } from "@/lib/tenant";
 import { getSubscriptionState } from "@/lib/subscription";
 import AppShell, { type NavItem } from "@/components/layout/AppShell";
+import AppShellSkeleton from "@/components/layout/AppShellSkeleton";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+// সেশন, role ও সংখ্যা request-সময়ে আসে (Cache Components)। তাই স্থির অংশ (skeleton) আগে দেখিয়ে,
+// ভেতরের অংশ Suspense-এ stream করা হয়। পেজগুলোও এই সীমানার ভেতরেই আছে।
+async function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   const active = await getActiveMembership(session.user.id);
   const isSuper = session.user.globalRole === "SUPER_ADMIN";
 
-  let pendingApprovals = 0;
-  if (active && isAdmin(active.role)) {
-    pendingApprovals = await prisma.approvalRequest.count({
-      where: { messId: active.messId, status: "PENDING" },
-    });
-  }
-
-  // সমস্যা (Issues) দেখতে পায় Admin, Editor ও Commentor; চলমান সংখ্যা দেখায় Admin ও Editor-কে
-  let openIssues = 0;
-  if (active && canEdit(active.role)) {
-    openIssues = await prisma.issue.count({ where: { messId: active.messId, status: "OPEN" } });
-  }
-
-  const sub = active ? await getSubscriptionState(active.messId) : null;
+  const [pendingApprovals, openIssues, sub] = await Promise.all([
+    active && isAdmin(active.role)
+      ? prisma.approvalRequest.count({ where: { messId: active.messId, status: "PENDING" } })
+      : Promise.resolve(0),
+    active && canEdit(active.role)
+      ? prisma.issue.count({ where: { messId: active.messId, status: "OPEN" } })
+      : Promise.resolve(0),
+    active ? getSubscriptionState(active.messId) : Promise.resolve(null),
+  ]);
   const subIssue =
     sub && sub.state !== "ACTIVE"
       ? {
@@ -79,5 +78,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       {children}
     </AppShell>
+  );
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<AppShellSkeleton />}>
+      <AppLayoutInner>{children}</AppLayoutInner>
+    </Suspense>
   );
 }
