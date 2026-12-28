@@ -37,6 +37,7 @@ export default function ReportPrintView({
 
   return (
     <div id="report-printable" className="relative rounded-2xl border border-slate-200 bg-white p-8 print:border-none print:p-0">
+      {/* Watermark only - logo removed from header */}
       <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none select-none overflow-hidden">
         <img src="/images/logo.webp" alt="Logo" className="w-[38rem]" />
       </div>
