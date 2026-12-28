@@ -43,7 +43,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="print:hidden">
         <h1 className="text-2xl font-bold">Reports</h1>
         <p className="mt-1 text-slate-600">বন্ধ করা মাসের চূড়ান্ত হিসাব দেখুন ও প্রিন্ট করুন।</p>
       </div>
@@ -54,7 +54,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 print:hidden">
             {months.map((m) => (
               <Link
                 key={m.id}
@@ -72,7 +72,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           {selectedMonth && (
             <div className="space-y-3">
-              <h2 className="font-semibold text-slate-700">{monthLabel(selectedMonth.year, selectedMonth.month)} — চূড়ান্ত রিপোর্ট</h2>
+              <h2 className="font-semibold text-slate-700 print:hidden">{monthLabel(selectedMonth.year, selectedMonth.month)} — চূড়ান্ত রিপোর্ট</h2>
               <ReportPrintView
                 summaries={summaries}
                 messName={membership.mess.name}
