@@ -9,6 +9,7 @@ const PATHS: Record<string, string> = {
   check: "M20 6 9 17l-5-5",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
   card: "M2 6h20v12H2zM2 10h20",
+  report: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   plus: "M12 5v14M5 12h14",
   shield: "M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6z",

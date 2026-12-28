@@ -8,6 +8,14 @@ import { subscriptionBlock } from "@/lib/subscription";
 import { canEdit, isAdmin } from "@/lib/permissions";
 import { getWritableMonth } from "@/lib/month";
 import { utilityInputSchema } from "@/validations/market.schema";
+import { z } from "zod";
+
+const paymentInputSchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  month: z.number().int().min(1).max(12),
+  membershipId: z.string().cuid(),
+  amount: z.number().positive("পরিমাণ ০-এর বেশি হতে হবে"),
+});
 
 type Result = { error?: string; requested?: boolean };
 
@@ -89,6 +97,73 @@ export async function updateUtilityAction(billId: string, input: unknown): Promi
       entityId: bill.id,
       before: { title: bill.title, amount: Number(bill.amount), note: bill.note },
       after: { title, amount, note },
+    });
+  });
+
+  revalidatePath("/utilities");
+  return {};
+}
+
+
+export async function addUtilityPaymentAction(input: unknown): Promise<Result> {
+  const ctx = await editorContext();
+  if ("error" in ctx) return { error: ctx.error };
+  const { session, membership } = ctx;
+
+  const parsed = paymentInputSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "ডেটা সঠিক নয়" };
+  const { year, month, membershipId, amount } = parsed.data;
+
+  const messId = membership.messId;
+  const res = await getWritableMonth(messId, { year, month, day: 1 });
+  if ("error" in res) return { error: res.error };
+
+  await prisma.$transaction(async (tx) => {
+    const created = await tx.utilityPayment.create({
+      data: {
+        messId,
+        monthId: res.month.id,
+        membershipId,
+        amount: round2(amount),
+        createdById: session.user.id,
+      },
+    });
+    await writeAudit(tx, {
+      messId,
+      userId: session.user.id,
+      action: "CREATE",
+      entityType: "UtilityPayment",
+      entityId: created.id,
+      after: { membershipId, amount },
+    });
+  });
+
+  revalidatePath("/utilities");
+  return {};
+}
+
+export async function deleteUtilityPaymentAction(paymentId: string): Promise<Result> {
+  const ctx = await editorContext();
+  if ("error" in ctx) return { error: ctx.error };
+  const { session, membership } = ctx;
+
+  const payment = await prisma.utilityPayment.findUnique({
+    where: { id: paymentId },
+    include: { month: true },
+  });
+  if (!payment || payment.messId !== membership.messId) return { error: "পেমেন্ট পাওয়া যায়নি" };
+  if (payment.month.status === "CLOSED") return { error: "এই মাসের হিসাব বন্ধ, ডিলিট করা যাবে না" };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.utilityPayment.delete({ where: { id: payment.id } });
+    await writeAudit(tx, {
+      messId: payment.messId,
+      userId: session.user.id,
+      action: "DELETE_APPROVE",
+      entityType: "UtilityPayment",
+      entityId: payment.id,
+      before: { membershipId: payment.membershipId, amount: Number(payment.amount) },
+      after: { status: "DELETED" },
     });
   });
 

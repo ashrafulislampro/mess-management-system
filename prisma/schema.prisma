@@ -152,6 +152,7 @@ model Mess {
   deposits          Deposit[]
   marketEntries     MarketEntry[]
   utilityBills      UtilityBill[]
+  utilityPayments   UtilityPayment[]
   monthlySummaries  MemberMonthSummary[]
   approvals         ApprovalRequest[]
   auditLogs         AuditLog[]
@@ -176,6 +177,7 @@ model Membership {
   meals            Meal[]
   deposits         Deposit[]
   marketEntries    MarketEntry[]        @relation("MarketShopper")
+  utilityPayments  UtilityPayment[]
   monthlySummaries MemberMonthSummary[]
 
   @@unique([userId, messId])
@@ -208,6 +210,7 @@ model MessMonth {
   deposits      Deposit[]
   marketEntries MarketEntry[]
   utilityBills  UtilityBill[]
+  utilityPayments UtilityPayment[]
   summaries     MemberMonthSummary[]
 
   @@unique([messId, year, month])
@@ -361,6 +364,22 @@ model UtilityBill {
   month MessMonth @relation(fields: [monthId], references: [id])
 
   @@index([messId, monthId, status])
+}
+
+model UtilityPayment {
+  id           String     @id @default(cuid())
+  messId       String
+  monthId      String
+  membershipId String
+  amount       Decimal    @db.Decimal(12, 2)
+  paidAt       DateTime   @default(now())
+  createdById  String
+
+  mess       Mess       @relation(fields: [messId], references: [id], onDelete: Cascade)
+  month      MessMonth  @relation(fields: [monthId], references: [id])
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@index([messId, monthId])
 }
 
 // ------------------------------------------------------------

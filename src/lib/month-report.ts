@@ -56,7 +56,7 @@ export async function computeMonthReport(messId: string, year: number, month: nu
   // আগের মাস থেকে বাকি বা অগ্রিম নিয়ে যাওয়া সদস্য (সরানো হলেও) তালিকায় থাকবে, নইলে তার ব্যালেন্স হারিয়ে যেত
   const carryIds = [...carry.map.entries()].filter(([, b]) => Math.abs(b) >= 0.01).map(([id]) => id);
 
-  const [mealGroups, depGroups, marketAgg, utilAgg, members, pend] = await Promise.all([
+  const [mealGroups, depGroups, marketAgg, utilAgg, utilPayAgg, members, pend] = await Promise.all([
     monthId
       ? prisma.meal.groupBy({
           by: ["membershipId"],
@@ -69,6 +69,7 @@ export async function computeMonthReport(messId: string, year: number, month: nu
       : Promise.resolve(null),
     monthId ? prisma.marketEntry.aggregate({ where: { messId, monthId, status: counted }, _sum: { amount: true } }) : Promise.resolve(null),
     monthId ? prisma.utilityBill.aggregate({ where: { messId, monthId, status: counted }, _sum: { amount: true } }) : Promise.resolve(null),
+    monthId ? prisma.utilityPayment.findMany({ where: { messId, monthId } }) : Promise.resolve([]),
     prisma.membership.findMany({
       where: {
         messId,
@@ -102,6 +103,12 @@ export async function computeMonthReport(messId: string, year: number, month: nu
   const depositBy = new Map<string, number>();
   for (const g of depGroups ?? []) depositBy.set(g.membershipId, num(g._sum.amount));
 
+  const utilityPaymentsBy = new Map<string, number>();
+  for (const p of utilPayAgg ?? []) {
+    const current = utilityPaymentsBy.get(p.membershipId) ?? 0;
+    utilityPaymentsBy.set(p.membershipId, round2(current + num(p.amount)));
+  }
+
   const market = round2(num(marketAgg?._sum.amount));
   const utility = round2(num(utilAgg?._sum.amount));
   const totalMeals = [...mealsBy.values()].reduce((s, v) => s + v, 0);
@@ -112,7 +119,8 @@ export async function computeMonthReport(messId: string, year: number, month: nu
     const isActive = m.status === "ACTIVE";
     const meals = mealsBy.get(m.id) ?? 0;
     const mealCost = round2(meals * rate);
-    const util = isActive ? utilityShare : 0;
+    const paid = utilityPaymentsBy.get(m.id) ?? 0;
+    const util = isActive ? Math.max(0, round2(utilityShare - paid)) : 0;
     const deposit = round2(depositBy.get(m.id) ?? 0);
     const carryIn = carry.map.get(m.id) ?? 0;
     return {

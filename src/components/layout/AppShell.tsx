@@ -42,13 +42,13 @@ export default function AppShell({
   const initial = (userName.trim()[0] ?? "?").toUpperCase();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 print:bg-white">
       {/* মোবাইলে মেনু খুললে পেছনের ধূসর আবরণ */}
       {open && <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)} />}
 
       {/* Sidebar: বড় পর্দায় সবসময় স্থির, মোবাইলে ডানে-বামে সরে */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0 print:hidden ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -105,9 +105,9 @@ export default function AppShell({
         </div>
       </aside>
 
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col lg:pl-64 print:pl-0">
         {/* Top navbar: স্ক্রল করলেও ওপরে স্থির */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur print:hidden">
           <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-lg border border-slate-300 p-2 text-slate-700 lg:hidden">
@@ -124,8 +124,8 @@ export default function AppShell({
           {banner}
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6">
-          <div className="mx-auto max-w-6xl">{children}</div>
+        <main className="flex-1 px-4 py-6 sm:px-6 print:p-0">
+          <div className="mx-auto max-w-6xl print:max-w-none">{children}</div>
         </main>
       </div>
     </div>

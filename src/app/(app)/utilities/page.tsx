@@ -8,6 +8,7 @@ import { COUNTED_STATUSES } from "@/lib/meals";
 import { money } from "@/lib/money";
 import AddUtilityButton from "@/components/utilities/AddUtilityButton";
 import UtilityRowActions from "@/components/utilities/UtilityRowActions";
+import UtilityPaymentRowActions from "@/components/utilities/UtilityPaymentRowActions";
 import ReportIssueButton from "@/components/issues/ReportIssueButton";
 
 export const metadata = { title: "Utility Bills" };
@@ -33,7 +34,7 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Pr
   });
   const closed = messMonth?.status === "CLOSED";
 
-  const [bills, activeCount, closedSummary, members] = await Promise.all([
+  const [bills, activeCount, closedSummary, members, utilityPayments] = await Promise.all([
     messMonth
       ? prisma.utilityBill.findMany({
           where: { messId, monthId: messMonth.id, status: { in: [...COUNTED_STATUSES] } },
@@ -47,6 +48,7 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Pr
       include: { user: { select: { name: true } } },
       orderBy: { createdAt: "asc" },
     }),
+    messMonth ? prisma.utilityPayment.findMany({ where: { messId, monthId: messMonth.id } }) : Promise.resolve([]),
   ]);
 
   const total = bills.reduce((s, b) => s + Number(b.amount), 0);
@@ -179,6 +181,45 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Pr
             </table>
           </div>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="font-semibold">সদস্যদের ইউটিলিটি বিল জমা</h2>
+        <div className="mt-3 overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="text-xs text-slate-500">
+                <th className="py-2 pr-4 text-left font-medium">সদস্য</th>
+                <th className="py-2 pr-4 text-right font-medium">পরিমাণ</th>
+                <th className="py-2 text-right font-medium">স্ট্যাটাস</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => {
+                const mPayments = utilityPayments
+                  .filter((p) => p.membershipId === m.id)
+                  .map((p) => ({ id: p.id, amount: Number(p.amount), paidAt: p.paidAt }));
+
+                return (
+                  <tr key={m.id} className="border-t border-slate-100">
+                    <td className="py-2 pr-4 font-medium">{m.user.name}</td>
+                    <td className="py-2 pr-4 text-right">{money(share)}</td>
+                    <td className="py-2 text-right">
+                      <UtilityPaymentRowActions
+                        year={year}
+                        month={month}
+                        member={{ id: m.id, name: m.user.name }}
+                        totalShare={share}
+                        payments={mPayments}
+                        editable={editable}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

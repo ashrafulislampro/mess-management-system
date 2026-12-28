@@ -43,6 +43,7 @@ async function AppLayoutInner({ children }: { children: React.ReactNode }) {
       { href: "/utilities", label: "Utility Bill Sheet", icon: "bolt" }
     );
     if (canComment(active.role)) items.push({ href: "/issues", label: "Issues", icon: "alert", badge: openIssues });
+    items.push({ href: "/report", label: "Report", icon: "report" });
     if (isAdmin(active.role)) {
       items.push(
         { href: "/approvals", label: "Approvals", icon: "check", badge: pendingApprovals },
