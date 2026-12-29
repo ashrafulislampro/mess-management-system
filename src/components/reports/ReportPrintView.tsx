@@ -34,11 +34,14 @@ export default function ReportPrintView({
       carry: t.carry + s.carryIn,
       balance: t.balance + s.balance,
     }),
-    { meals: 0, mealCost: 0, utility: 0, deposit: 0, carry: 0, balance: 0 }
+    { meals: 0, mealCost: 0, utility: 0, deposit: 0, carry: 0, balance: 0 },
   );
 
   return (
-    <div id="report-printable" className="relative rounded-2xl border border-slate-200 bg-white p-8 print:border-none print:p-0">
+    <div
+      id="report-printable"
+      className="relative rounded-2xl border border-slate-200 bg-white p-8 print:border-none print:p-0"
+    >
       {/* Watermark only - logo removed from header */}
       <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none select-none overflow-hidden">
         <img src="/images/logo.webp" alt="Logo" className="w-[38rem]" />
@@ -47,10 +50,10 @@ export default function ReportPrintView({
       <div className="mb-8 text-center">
         <h2 className="text-3xl font-bold">{messName}</h2>
         <p className="text-slate-600">{messAddress}</p>
-        <div className="mt-4 inline-block rounded-full bg-emerald-600 px-4 py-1 text-sm font-medium text-white print:bg-white print:text-slate-900 print:border print:border-slate-300">
-          {monthLabel}
-        </div>
-        <h3 className="mt-2 text-xl font-semibold text-emerald-800 print:text-slate-900">{monthLabel} — চূড়ান্ত রিপোর্ট</h3>
+
+        <h3 className="mt-2 text-xl font-semibold text-emerald-800 print:text-slate-900">
+          {monthLabel} — চূড়ান্ত রিপোর্ট
+        </h3>
       </div>
 
       <div className="overflow-x-auto">
@@ -74,12 +77,20 @@ export default function ReportPrintView({
                 <td className="p-3 text-right">{s.totalMeals}</td>
                 <td className="p-3 text-right">{money(s.mealCost)}</td>
                 <td className="p-3 text-right">{money(s.utilityShare)}</td>
-                <td className="p-3 text-right font-medium">{money(s.totalCost)}</td>
-                <td className={`p-3 text-right ${s.carryIn < 0 ? "text-red-600" : s.carryIn > 0 ? "text-emerald-700" : ""}`}>
+                <td className="p-3 text-right font-medium">
+                  {money(s.totalCost)}
+                </td>
+                <td
+                  className={`p-3 text-right ${s.carryIn < 0 ? "text-red-600" : s.carryIn > 0 ? "text-emerald-700" : ""}`}
+                >
                   {money(s.carryIn)}
                 </td>
-                <td className="p-3 text-right text-emerald-700">{money(s.totalDeposit)}</td>
-                <td className={`p-3 text-right font-bold ${s.balance < 0 ? "text-red-600" : s.balance > 0 ? "text-emerald-700" : ""}`}>
+                <td className="p-3 text-right text-emerald-700">
+                  {money(s.totalDeposit)}
+                </td>
+                <td
+                  className={`p-3 text-right font-bold ${s.balance < 0 ? "text-red-600" : s.balance > 0 ? "text-emerald-700" : ""}`}
+                >
                   {money(s.balance)}
                 </td>
               </tr>
@@ -91,10 +102,14 @@ export default function ReportPrintView({
               <td className="p-3 text-right">{totals.meals}</td>
               <td className="p-3 text-right">{money(totals.mealCost)}</td>
               <td className="p-3 text-right">{money(totals.utility)}</td>
-              <td className="p-3 text-right">{money(totals.mealCost + totals.utility)}</td>
+              <td className="p-3 text-right">
+                {money(totals.mealCost + totals.utility)}
+              </td>
               <td className="p-3 text-right">{money(totals.carry)}</td>
               <td className="p-3 text-right">{money(totals.deposit)}</td>
-              <td className={`p-3 text-right font-bold ${totals.balance < 0 ? "text-red-600" : "text-emerald-700"}`}>
+              <td
+                className={`p-3 text-right font-bold ${totals.balance < 0 ? "text-red-600" : "text-emerald-700"}`}
+              >
                 {money(totals.balance)}
               </td>
             </tr>
@@ -121,7 +136,10 @@ export default function ReportPrintView({
             background: white !important;
             -webkit-print-color-adjust: exact;
           }
-          aside, header, nav, .print\\:hidden {
+          aside,
+          header,
+          nav,
+          .print\\:hidden {
             display: none !important;
           }
         }
