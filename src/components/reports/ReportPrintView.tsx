@@ -18,10 +18,12 @@ export default function ReportPrintView({
   summaries,
   messName,
   messAddress,
+  monthLabel,
 }: {
   summaries: Summary[];
   messName: string;
   messAddress: string;
+  monthLabel: string;
 }) {
   const totals = summaries.reduce(
     (t, s) => ({
@@ -45,7 +47,10 @@ export default function ReportPrintView({
       <div className="mb-8 text-center">
         <h2 className="text-3xl font-bold">{messName}</h2>
         <p className="text-slate-600">{messAddress}</p>
-        <h3 className="mt-2 text-xl font-semibold text-emerald-800">Monthly Financial Report</h3>
+        <div className="mt-4 inline-block rounded-full bg-emerald-600 px-4 py-1 text-sm font-medium text-white print:bg-white print:text-slate-900 print:border print:border-slate-300">
+          {monthLabel}
+        </div>
+        <h3 className="mt-2 text-xl font-semibold text-emerald-800 print:text-slate-900">{monthLabel} — চূড়ান্ত রিপোর্ট</h3>
       </div>
 
       <div className="overflow-x-auto">

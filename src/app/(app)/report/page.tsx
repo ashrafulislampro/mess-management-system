@@ -72,11 +72,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           {selectedMonth && (
             <div className="space-y-3">
-              <h2 className="font-semibold text-slate-700 print:hidden">{monthLabel(selectedMonth.year, selectedMonth.month)} — চূড়ান্ত রিপোর্ট</h2>
+              <div className="flex items-center gap-3">
+                <span className="rounded-full bg-emerald-600 px-3 py-1 text-sm font-medium text-white print:hidden">
+                  {monthLabel(selectedMonth.year, selectedMonth.month)}
+                </span>
+                <h2 className="font-semibold text-slate-700 print:hidden">
+                  {monthLabel(selectedMonth.year, selectedMonth.month)} — চূড়ান্ত রিপোর্ট
+                </h2>
+              </div>
               <ReportPrintView
                 summaries={summaries}
                 messName={membership.mess.name}
                 messAddress={membership.mess.address || "ঠিকানা দেওয়া হয়নি"}
+                monthLabel={monthLabel(selectedMonth.year, selectedMonth.month)}
               />
             </div>
           )}
